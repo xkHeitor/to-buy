@@ -201,6 +201,8 @@ export function DemoLists() {
         title="Excluir esta lista?"
         description={deleteTarget ? `A lista “${deleteTarget.name}” e seus itens, categorias e convites associados serão removidos. Essa ação não pode ser desfeita.` : ""}
         confirmLabel="Excluir lista"
+        confirmationPhrase={deleteTarget?.name}
+        confirmationHint="Para confirmar, digite exatamente o nome da lista:"
         destructive
         pending={deleting}
         onClose={() => setDeleteTarget(null)}
