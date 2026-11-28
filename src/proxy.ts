@@ -1,12 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { decideRedirect } from "@/features/auth/route-access";
 
-// Optimistic redirect only (cookie presence). The session is really verified on the server
-// in layouts and route handlers via getSessionUser().
-export function proxy(request: NextRequest) {
-  const hasSession = request.cookies.has("session");
-  const target = decideRedirect(request.nextUrl.pathname, hasSession);
-  return target ? NextResponse.redirect(new URL(target, request.url)) : NextResponse.next();
+// Firebase client sessions are stored by the Firebase Auth SDK, not in a readable cookie.
+// Protected application routes are guarded by AuthGate after Firebase restores the session.
+export function proxy(_request: NextRequest) {
+  return NextResponse.next();
 }
 
 export const config = {
