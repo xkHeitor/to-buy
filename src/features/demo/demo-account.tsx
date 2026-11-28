@@ -1,15 +1,63 @@
 "use client";
 
+import { deleteUser, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { clientAuth } from "@/data/firebase/client";
+import { useAuthUser } from "@/features/auth/components/auth-gate";
+
+const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
 export function DemoAccount() {
   const router = useRouter();
-  function deleteAccount() {
-    if (!confirm("Apagar os dados locais desta demonstração? Essa ação não pode ser desfeita.")) return;
-    localStorage.removeItem("to-buy-demo-v1");
-    document.cookie = "session=; Path=/; Max-Age=0; SameSite=Lax";
-    router.replace("/");
-    router.refresh();
+  const user = useAuthUser();
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const email = user?.email ?? "demo@to-buy.local";
+
+  async function deleteAccount() {
+    if (confirmation.trim().toLowerCase() !== email.toLowerCase()) return;
+    if (!window.confirm("Excluir sua conta e os dados associados? Essa ação não pode ser desfeita.")) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      if (demoMode) {
+        localStorage.removeItem("to-buy-demo-v1");
+        document.cookie = "session=; Path=/; Max-Age=0; SameSite=Lax";
+      } else if (user) {
+        const idToken = await user.getIdToken(true);
+        const response = await fetch("/api/account", { method: "DELETE", headers: { Authorization: "Bearer " + idToken } });
+        if (!response.ok) throw new Error("account-delete-failed");
+        await signOut(clientAuth());
+      }
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setError("Não foi possível excluir a conta. Talvez seja necessário entrar novamente e tentar outra vez.");
+      setDeleting(false);
+    }
   }
-  return <main className="flex flex-col gap-4"><div><p className="text-sm text-muted-foreground">Seu espaço</p><h1 className="text-3xl font-extrabold">Minha conta 👤</h1></div><section className="rounded-3xl border border-border bg-white p-5"><div className="flex items-center gap-3"><div className="grid size-14 place-items-center rounded-full bg-pastel-lavender text-2xl">🙂</div><div><h2 className="font-bold">Pessoa da demonstração</h2><p className="text-sm text-muted-foreground">demo@to-buy.local</p></div></div><p className="mt-4 text-sm text-muted-foreground">Você está usando o modo local. Nenhuma informação é enviada para um servidor.</p></section><section className="rounded-3xl border border-red-200 bg-white p-5"><h2 className="font-bold text-red-700">Zona de perigo</h2><p className="my-2 text-sm text-muted-foreground">Apaga listas e dados armazenados neste navegador.</p><button onClick={deleteAccount} className="rounded-full border border-red-300 px-4 py-2 text-sm font-bold text-red-700">Apagar meus dados locais</button></section></main>;
+
+  return (
+    <main className="flex flex-col gap-4">
+      <div><p className="text-sm text-muted-foreground">Seu espaço</p><h1 className="text-3xl font-extrabold">Minha conta 👤</h1></div>
+      <section className="rounded-3xl border border-border bg-white p-5">
+        <div className="flex items-center gap-3">
+          {user?.photoURL ? <img src={user.photoURL} alt="" className="size-14 rounded-full" /> : <div className="grid size-14 place-items-center rounded-full bg-pastel-lavender text-2xl">🙂</div>}
+          <div><h2 className="font-bold">{user?.displayName ?? "Pessoa da demonstração"}</h2><p className="text-sm text-muted-foreground">{email}</p></div>
+        </div>
+        <p className="mt-4 text-sm text-muted-foreground">{demoMode ? "Modo de demonstração local. Os dados ficam salvos neste navegador." : "Sua conta Google está conectada ao to-buy."}</p>
+      </section>
+      <section className="rounded-3xl border border-red-200 bg-white p-5">
+        <h2 className="font-bold text-red-700">Zona de perigo</h2>
+        <p className="my-2 text-sm text-muted-foreground">A exclusão remove seu perfil, convites e sua participação nas listas. Se você for o único participante de uma lista, ela também será excluída.</p>
+        <label className="block text-sm font-semibold">Digite seu e-mail para confirmar
+          <input type="email" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder={email} className="mt-2 w-full rounded-xl border border-border p-3" />
+        </label>
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+        <button disabled={deleting || confirmation.trim().toLowerCase() !== email.toLowerCase()} onClick={deleteAccount} className="mt-4 rounded-full border border-red-300 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-40">{deleting ? "Excluindo..." : "Excluir minha conta"}</button>
+      </section>
+    </main>
+  );
 }
