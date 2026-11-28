@@ -43,14 +43,21 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DemoState>(seed);
   const [ready, setReady] = useState(false);
   useEffect(() => {
+    let active = true;
+    let savedState: DemoState | null = null;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as Partial<DemoState>;
-        setState({ lists: parsed.lists ?? seed.lists, invitations: parsed.invitations ?? [] });
+        savedState = { lists: parsed.lists ?? seed.lists, invitations: parsed.invitations ?? [] };
       }
     } catch { /* Start with sample data if local storage is unavailable. */ }
-    setReady(true);
+    queueMicrotask(() => {
+      if (!active) return;
+      if (savedState) setState(savedState);
+      setReady(true);
+    });
+    return () => { active = false; };
   }, []);
   useEffect(() => {
     if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
