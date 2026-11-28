@@ -208,9 +208,9 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       const batch = writeBatch(db);
       batch.set(listRef, { name, emoji, color, ownerId: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
       batch.set(doc(db, "lists", listRef.id, "members", user.uid), { uid: user.uid, role: "owner", invitedBy: user.uid, joinedAt: serverTimestamp(), displayName: user.displayName ?? user.email ?? "Você", email: user.email ?? "" });
-      const categoryRef = doc(collection(db, "lists", listRef.id, "categories"));
-      batch.set(categoryRef, { name: "Geral", emoji: "✨", order: 0, createdAt: serverTimestamp() });
       await batch.commit();
+      const categoryRef = doc(collection(db, "lists", listRef.id, "categories"));
+      await setDoc(categoryRef, { name: "Geral", emoji: "✨", order: 0, createdAt: serverTimestamp() });
       return listRef.id;
     },
     deleteList: async (id) => {
