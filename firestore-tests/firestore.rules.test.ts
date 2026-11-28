@@ -127,6 +127,17 @@ describe("items and categories", () => {
     );
   });
 
+  it("should deny changing an item's creator or creation timestamp", async () => {
+    const ref = doc(dbOf("editor"), "lists", LIST, "items", "i1");
+    await assertFails(updateDoc(ref, { createdBy: "editor" }));
+    await assertFails(updateDoc(ref, { createdAt: Timestamp.fromMillis(now.toMillis() + 1000) }));
+  });
+
+  it("should deny changing a category's creation timestamp", async () => {
+    const ref = doc(dbOf("editor"), "lists", LIST, "categories", "c1");
+    await assertFails(updateDoc(ref, { createdAt: Timestamp.fromMillis(now.toMillis() + 1000) }));
+  });
+
   it("should allow an editor to create and delete categories when the role can write", async () => {
     const db = dbOf("editor");
     await assertSucceeds(setDoc(doc(db, "lists", LIST, "categories", "c2"), categoryData));
@@ -151,6 +162,12 @@ describe("lists", () => {
     batch.set(doc(db, "lists", "l2"), { ...listData, ownerId: "newowner" });
     batch.set(doc(db, "lists", "l2", "members", "newowner"), member("newowner", "owner"));
     await assertSucceeds(batch.commit());
+  });
+
+  it("should deny creating a list without its owner membership", async () => {
+    await assertFails(
+      setDoc(doc(dbOf("newowner"), "lists", "l2"), { ...listData, ownerId: "newowner" }),
+    );
   });
 
   it("should deny creating a list owned by someone else when ownerId differs", async () => {
@@ -245,12 +262,32 @@ describe("invitations", () => {
 });
 
 describe("users", () => {
-  it("should allow reading and writing my own profile when the uid matches", async () => {
-    const ref = doc(dbOf("owner"), "users", "owner");
+  it("should allow creating and reading my own profile when the uid and email match", async () => {
+    const ref = doc(dbOf("owner", { email: "a@b.com" }), "users", "owner");
     await assertSucceeds(
       setDoc(ref, { displayName: "A", email: "a@b.com", photoURL: null, createdAt: now }),
     );
     await assertSucceeds(getDoc(ref));
+  });
+
+  it("should deny deleting my own profile", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users", "owner"), {
+        displayName: "A", email: "a@b.com", photoURL: null, createdAt: now,
+      });
+    });
+    await assertFails(deleteDoc(doc(dbOf("owner"), "users", "owner")));
+  });
+
+  it("should deny changing the email or creation timestamp in my profile", async () => {
+    const ref = doc(dbOf("owner", { email: "a@b.com" }), "users", "owner");
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users", "owner"), {
+        displayName: "A", email: "a@b.com", photoURL: null, createdAt: now,
+      });
+    });
+    await assertFails(updateDoc(ref, { email: "other@example.com" }));
+    await assertFails(updateDoc(ref, { createdAt: Timestamp.fromMillis(now.toMillis() + 1000) }));
   });
 
   it("should deny reading someone else's profile when the uid differs", async () => {
