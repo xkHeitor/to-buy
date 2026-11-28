@@ -2,10 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import { useDemo } from "./demo-provider";
+import { useAuthUser } from "@/features/auth/components/auth-gate";
 
 export function DemoInvitations() {
   const { lists, invitations, createInvitation, acceptInvitation, declineInvitation } = useDemo();
-  const [listId, setListId] = useState(lists[0]?.id ?? "");
+  const user = useAuthUser();
+  const currentUid = user?.uid ?? "local-demo-user";
+  const manageableLists = lists.filter((list) => list.members?.some((member) => member.id === currentUid && member.role === "owner"));
+  const [listId, setListId] = useState(manageableLists[0]?.id ?? "");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"editor" | "viewer">("editor");
   const [error, setError] = useState<string | null>(null);
@@ -15,7 +19,7 @@ export function DemoInvitations() {
     event.preventDefault();
     setError(null);
     setNotice(null);
-    const selectedListId = listId || lists[0]?.id || "";
+    const selectedListId = listId || manageableLists[0]?.id || "";
     if (!email.includes("@") || !selectedListId) return;
     try {
       await createInvitation(selectedListId, email.trim().toLowerCase(), role);
@@ -50,11 +54,11 @@ export function DemoInvitations() {
       {notice && <p role="status" className="rounded-xl bg-pastel-mint p-3 text-sm">{notice}</p>}
       <section className="rounded-3xl border border-border bg-white p-5">
         <h2 className="font-bold">Convidar alguém</h2>
-        {lists.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Crie uma lista antes de convidar alguém.</p> : <form onSubmit={invite} className="mt-4 flex flex-col gap-3">
-          <label className="text-sm font-semibold">Lista<select value={listId || lists[0]?.id || ""} onChange={(event) => setListId(event.target.value)} className="mt-1 w-full rounded-xl border border-border p-3">{lists.map((list) => <option key={list.id} value={list.id}>{list.emoji} {list.name}</option>)}</select></label>
+        {manageableLists.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Você precisa ser dono de uma lista para convidar participantes.</p> : <form onSubmit={invite} className="mt-4 flex flex-col gap-3">
+          <label className="text-sm font-semibold">Lista<select value={listId || manageableLists[0]?.id || ""} onChange={(event) => setListId(event.target.value)} className="mt-1 w-full rounded-xl border border-border p-3">{manageableLists.map((list) => <option key={list.id} value={list.id}>{list.emoji} {list.name}</option>)}</select></label>
           <label className="text-sm font-semibold">E-mail<input type="email" required placeholder="email@exemplo.com" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full rounded-xl border border-border p-3"/></label>
           <label className="text-sm font-semibold">Permissão<select value={role} onChange={(event) => setRole(event.target.value as "editor" | "viewer")} className="mt-1 w-full rounded-xl border border-border p-3"><option value="editor">Editor — pode editar itens e categorias</option><option value="viewer">Leitor — somente visualizar</option></select></label>
-          <button disabled={!listId && lists.length === 0} className="rounded-full bg-primary px-5 py-3 font-bold disabled:opacity-50">Criar convite</button>
+          <button disabled={!listId && manageableLists.length === 0} className="rounded-full bg-primary px-5 py-3 font-bold disabled:opacity-50">Criar convite</button>
         </form>}
       </section>
       <section className="rounded-3xl border border-border bg-white p-5">
