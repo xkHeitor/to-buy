@@ -1,90 +1,75 @@
 # 🛒 to-buy
 
-Listas de compras compartilhadas para casais: simples, coloridas e com categorias. Substitui o caderninho de notas.
+Listas de compras compartilhadas: simples, coloridas, mobile-first e com categorias. O objetivo é substituir o caderninho de notas.
 
-## Stack
+## Começar localmente (sem Firebase)
 
-- **TypeScript** + **Next.js** (App Router) + React
-- **Tailwind CSS** + **shadcn/ui** (fonte Nunito, paleta pastel)
-- **Firebase** Auth (Google) + Firestore (via Repository + Zod, sem ORM)
-- **Vitest** + React Testing Library, **Playwright** (E2E)
-- **ESLint** + **Prettier** + `eslint-plugin-boundaries`, **Husky** + lint-staged + commitlint
-- **GitHub Actions** (CI) e **Vercel** (deploy)
-
-Tudo no plano gratuito. Sem Cloud Functions: operações de cascata rodam em Route Handlers com `firebase-admin`.
-
-## Como rodar
-
-Requisitos: Node 22+ e pnpm 10+.
+Requisitos: Node.js 22+ e pnpm 10+.
 
 ```bash
 pnpm install
-cp .env.example .env.local   # preencha com as chaves do Firebase
-pnpm dev                      # http://localhost:3000
+cp .env.example .env.local
+pnpm dev
 ```
 
-### Configurando o Firebase (plano gratuito Spark)
+Abra http://localhost:3000 e clique em **Experimentar agora**. O modo local já vem habilitado: não precisa criar projeto Firebase nem configurar credenciais.
+
+O modo local oferece:
+- Criar, abrir e excluir listas.
+- Criar e excluir categorias.
+- Adicionar, marcar como comprado e excluir itens.
+- Definir emoji e quantidade.
+- Persistência no `localStorage` do navegador, inclusive após reiniciar o servidor.
+- Convites simulados e exclusão dos dados locais pela tela Conta.
+
+Os dados de demonstração ficam apenas no navegador atual. Não há sincronização entre dispositivos nem envio real de convites nesse modo.
+
+## Ativar Firebase (quando formos validar integração)
 
 1. Crie um projeto no [Firebase Console](https://console.firebase.google.com) e um app Web.
-2. **Authentication → Sign-in method**: ative o provedor **Google** e, em _Settings → Authorized
-   domains_, adicione o domínio do Vercel.
-3. **Firestore Database**: crie o banco e publique as regras: `firebase deploy --only firestore:rules`.
-4. Copie as chaves do app Web para `NEXT_PUBLIC_FIREBASE_*` e crie uma **service account**
-   (_Project settings → Service accounts_) para `FIREBASE_ADMIN_*` no `.env.local` e no Vercel.
+2. Em Authentication → Sign-in method, ative Google e configure os domínios autorizados.
+3. Crie o Firestore e publique as regras: `firebase deploy --only firestore:rules`.
+4. Preencha as variáveis Firebase Web e Admin no `.env.local`.
+5. Defina `NEXT_PUBLIC_DEMO_MODE=false` e reinicie o servidor.
+
+**Importante:** o modo de demonstração é permitido automaticamente em desenvolvimento. Em produção ele fica desativado, a menos que seja explicitamente habilitado. Não publique com `NEXT_PUBLIC_DEMO_MODE=true`.
 
 ## Scripts
 
-| Comando              | O que faz                                              |
-| -------------------- | ------------------------------------------------------ |
-| `pnpm dev`           | Servidor de desenvolvimento                            |
-| `pnpm build`         | Build de produção                                      |
-| `pnpm lint`          | ESLint (inclui regras de camadas)                      |
-| `pnpm format`        | Prettier                                               |
-| `pnpm typecheck`     | TypeScript sem emitir arquivos                         |
-| `pnpm test:unit`     | Testes unitários (Vitest)                              |
-| `pnpm test:coverage` | Cobertura mínima de 70% em `domain/` e `data/`         |
-| `pnpm test:rules`    | Testes das Firestore Rules (emulador, requer Java 21+) |
-| `pnpm test:e2e`      | Testes E2E (Playwright)                                |
+| Comando | O que faz |
+| --- | --- |
+| `pnpm dev` | Servidor de desenvolvimento |
+| `pnpm build` | Build de produção |
+| `pnpm lint` | ESLint |
+| `pnpm format` | Formata arquivos |
+| `pnpm format:check` | Verifica formatação |
+| `pnpm typecheck` | TypeScript sem emitir arquivos |
+| `pnpm test:unit` | Testes unitários |
+| `pnpm test:rules` | Testes Firestore Rules no emulador (Java 21+) |
+| `pnpm test:e2e` | Testes E2E Playwright |
 
-## Arquitetura
+## Stack e arquitetura
+
+- TypeScript, Next.js App Router, React e Tailwind CSS.
+- Firebase Auth Google + Firestore (integração real).
+- Repository + Zod + FirestoreDataConverter, sem ORM.
+- Vitest, React Testing Library, Playwright, ESLint, Prettier e GitHub Actions.
 
 ```
 src/
-  app/        rotas do Next
-  features/   auth, lists, categories, items, invitations, account
-  domain/     entidades e regras puras (sem Firebase)
-  data/       repositories, converters e schemas Zod
-  shared/     ui, utils, tipos e config
+  app/        rotas Next.js e Route Handlers
+  features/   auth, lists, categories, items, invitations, account, demo
+  domain/     entidades e regras puras
+  data/       Firebase, converters, schemas
+  shared/     UI e utilitários
 ```
 
-Regra de dependência (verificada pelo ESLint):
+## Escopo ainda dependente da integração Firebase
 
-- `domain` → só `domain`
-- `shared` → só `shared`
-- `data` → `domain`, `shared`
-- `features` → `data`, `domain`, `shared`
-- `app` → tudo
-
-Princípios: SOLID, KISS, YAGNI. Funções com até ~30 linhas e arquivos com até ~200 linhas.
-
-## Modelo de segurança (Firestore Rules)
-
-- O cliente lê e escreve listas, categorias e itens direto no Firestore, protegido por papel
-  (`owner` / `editor` / `viewer`). O `viewer` não escreve nada, nem marcar item.
-- **Não** podem ser feitos pelo cliente: apagar lista, criar convite e aceitar convite. Isso passa
-  por Route Handlers com `firebase-admin` (token expirável de uso único, e-mail validado).
-- "Minhas listas" usa uma collection-group query em `members` filtrada por `uid` (por isso o
-  `uid` também é gravado no documento do membro).
-- As regras têm testes de contrato em `firestore-tests/` (`pnpm test:rules`).
+O MVP local permite validar a experiência e o fluxo de compras. Para uso colaborativo real ainda é necessário conectar os repositories ao Firestore, persistir listas/membros/itens no backend, implementar convites por token/e-mail, gerenciamento real de papéis e exclusão em cascata via Firebase Admin. O modo local não substitui as regras de segurança do Firestore.
 
 ## Convenções
 
-- Commits seguem [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `test:`, `chore:`).
-- Testes: `should <comportamento> when <condição>`. Regras de domínio são escritas com TDD.
-- Componentes do shadcn/ui: `pnpm dlx shadcn@latest add <componente>` (os arquivos vão para `src/shared/ui`).
-
-## Decisões (ADR curto)
-
-1. **Firestore sem ORM**: Repository + Zod + `FirestoreDataConverter`.
-2. **Vercel em vez de GitHub Pages**: rotas dinâmicas, middleware e Route Handlers.
-3. **Sem Cloud Functions**: exigem o plano pago do Firebase; cascata via `firebase-admin` (`recursiveDelete`) em Route Handlers, de forma idempotente.
+- Conventional Commits (`feat:`, `fix:`, `test:`, `chore:`).
+- TDD para regras de domínio e segurança.
+- SOLID, KISS e YAGNI; evitar abstrações sem necessidade.
