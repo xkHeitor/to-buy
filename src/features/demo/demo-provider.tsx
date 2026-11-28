@@ -200,8 +200,9 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     return [{ id, name: String(snapshot.data.name ?? "Lista"), emoji: String(snapshot.data.emoji ?? "🛒"), color: String(snapshot.data.color ?? "mint"), categories, members, updatedAt }];
   }), [listIds, snapshots]);
 
+  const isLoading = loading || listIds.some((id) => !snapshots[id]?.data);
   const value = useMemo<DemoContextValue>(() => ({
-    lists, invitations, loading,
+    lists, invitations, loading: isLoading,
     createList: async (name, emoji, color) => {
       if (!user) throw new Error("not-authenticated");
       const listRef = doc(collection(db, "lists"));
@@ -261,7 +262,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     },
     updateMemberRole: async (listId, memberId, role) => updateDoc(doc(db, "lists", listId, "members", memberId), { role }),
     removeMember: async (listId, memberId) => deleteDoc(doc(db, "lists", listId, "members", memberId)),
-  }), [db, invitations, isLoading, lists, loading, snapshots, user]);
+  }), [db, invitations, isLoading, lists, user]);
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }
