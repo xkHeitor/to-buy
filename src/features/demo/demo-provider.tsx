@@ -13,7 +13,7 @@ import {
   updateDoc,
   where,
   writeBatch,
-  type DocumentData,
+  type DocumentData,\n  orderBy,
   type Unsubscribe,
 } from "firebase/firestore";
 import {
@@ -151,8 +151,8 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       const root = doc(db, "lists", listId);
       const unsubs: Unsubscribe[] = [
         onSnapshot(root, (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { categories: [], items: [], members: [] }), data: snapshot.data() ?? {} } }))),
-        onSnapshot(collection(db, "lists", listId, "categories"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, items: [], members: [] }), categories: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } }))),
-        onSnapshot(collection(db, "lists", listId, "items"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], members: [] }), items: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } }))),
+        onSnapshot(query(collection(db, "lists", listId, "categories"), orderBy("order")), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, items: [], members: [] }), categories: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } }))),
+        onSnapshot(query(collection(db, "lists", listId, "items"), orderBy("createdAt")), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], members: [] }), items: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } }))),
         onSnapshot(collection(db, "lists", listId, "members"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], items: [] }), members: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } }))),
       ];
       subscriptions.current.set(listId, unsubs);
@@ -261,7 +261,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     },
     updateMemberRole: async (listId, memberId, role) => updateDoc(doc(db, "lists", listId, "members", memberId), { role }),
     removeMember: async (listId, memberId) => deleteDoc(doc(db, "lists", listId, "members", memberId)),
-  }), [db, invitations, lists, loading, user]);
+  }), [db, invitations, isLoading, lists, loading, snapshots, user]);
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }
