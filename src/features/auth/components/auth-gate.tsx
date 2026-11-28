@@ -6,9 +6,8 @@ import { useEffect, type ReactNode } from "react";
 import { clientAuth } from "@/data/firebase/client";
 import { endSession } from "./logout-button";
 
-const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true" || process.env.NODE_ENV !== "production";
 
-/** Firebase client auth is required for Firestore rules; local mode intentionally skips it. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   useEffect(() => {
