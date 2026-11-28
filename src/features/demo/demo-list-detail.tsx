@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useDemo } from "./demo-provider";
 
@@ -18,7 +18,7 @@ export function DemoListDetail() {
   if (!list) return <main className="py-10 text-center"><p className="text-4xl">🧭</p><h1 className="mt-3 text-2xl font-bold">Lista não encontrada</h1><Link href="/lists" className="mt-3 inline-block underline">Voltar às listas</Link></main>;
   const allItems = list.categories.flatMap((category) => category.items);
   const checked = allItems.filter((item) => item.checked).length;
-  function addCategory(event: React.FormEvent<HTMLFormElement>) {
+  function addCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!categoryName.trim()) return;
     createCategory(list.id, categoryName.trim(), categoryEmoji); setCategoryName(""); setCategoryEmoji("✨");
   }
