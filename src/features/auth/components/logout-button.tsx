@@ -5,8 +5,12 @@ import { useRouter } from "next/navigation";
 import { clientAuth } from "@/data/firebase/client";
 
 export async function endSession(): Promise<void> {
-  await signOut(clientAuth());
-  await fetch("/api/auth/session", { method: "DELETE" });
+  try {
+    await signOut(clientAuth());
+  } finally {
+    // Always clear the httpOnly cookie, even if Firebase client sign-out fails.
+    await fetch("/api/auth/session", { method: "DELETE" });
+  }
 }
 
 export function LogoutButton() {
