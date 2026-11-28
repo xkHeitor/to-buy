@@ -1,4 +1,5 @@
 name: CI
+# Validate feature branches early; the formatting step keeps the artifact canonical.
 
 on:
   pull_request:
