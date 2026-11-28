@@ -7,13 +7,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refres
 describe("HomePage", () => {
   it("should render the app title when the home page loads", () => {
     render(<HomePage />);
-
     expect(screen.getByRole("heading", { name: "to-buy" })).toBeInTheDocument();
   });
 
-  it("should offer Google sign-in when the user is signed out", () => {
+  it("should offer local demo access when running in development", () => {
     render(<HomePage />);
-
-    expect(screen.getByRole("button", { name: "Entrar com Google" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Experimentar agora" })).toBeInTheDocument();
   });
 });
