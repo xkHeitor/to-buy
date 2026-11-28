@@ -127,12 +127,19 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   // Firestore's browser SDK reads the current time during initialization.
   // Defer it until after hydration so Next.js prerendering stays deterministic.
   useEffect(() => {
-    try {
-      setDb(clientDb());
-    } catch (error) {
-      console.error("Failed to initialize Firestore", error);
-      setLoading(false);
-    }
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        setDb(clientDb());
+      } catch (error) {
+        console.error("Failed to initialize Firestore", error);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
   const [listIds, setListIds] = useState<string[]>([]);
   const [snapshots, setSnapshots] = useState<Record<string, ListSnapshot>>({});
