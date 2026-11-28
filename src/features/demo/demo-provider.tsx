@@ -223,9 +223,23 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       return listRef.id;
     },
     deleteList: async (id) => {
-      const token = await user?.getIdToken();
-      const response = await fetch("/api/lists/" + id, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
-      if (!response.ok) throw new Error("list-delete-failed");
+      subscriptions.current.get(id)?.forEach((unsubscribe) => unsubscribe());
+      subscriptions.current.delete(id);
+      setSnapshots((current) => {
+        const remaining = { ...current };
+        delete remaining[id];
+        return remaining;
+      });
+
+      try {
+        const token = await user?.getIdToken();
+        const response = await fetch("/api/lists/" + id, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+        if (!response.ok) throw new Error("list-delete-failed");
+        setListIds((current) => current.filter((listId) => listId !== id));
+      } catch (error) {
+        setListIds((current) => [...current]);
+        throw error;
+      }
     },
     createCategory: async (listId, name, emoji) => {
       const ref = doc(collection(db, "lists", listId, "categories"));
