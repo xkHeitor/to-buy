@@ -8,7 +8,7 @@ import { useDemo } from "./demo-provider";
 export function DemoListDetail() {
   const { listId } = useParams<{ listId: string }>();
   const router = useRouter();
-  const { lists, createCategory, createItem, toggleItem, deleteItem, deleteCategory } = useDemo();
+  const { lists, createCategory, createItem, toggleItem, deleteItem, deleteCategory, updateList, updateMemberRole, removeMember } = useDemo();
   const list = lists.find((entry) => entry.id === listId);
   const [categoryName, setCategoryName] = useState("");
   const [categoryEmoji, setCategoryEmoji] = useState("✨");
@@ -28,7 +28,12 @@ export function DemoListDetail() {
     setNewItem((s) => ({ ...s, [categoryId]: "" })); setQuantity((s) => ({ ...s, [categoryId]: "1" }));
   }
   return <main className="flex flex-col gap-5">
-    <div><Link href="/lists" className="text-sm text-muted-foreground hover:underline">← Minhas listas</Link><div className="mt-3 flex items-center gap-3"><span className="text-5xl">{list.emoji}</span><div><h1 className="text-3xl font-extrabold">{list.name}</h1><p className="text-sm text-muted-foreground">{checked} de {allItems.length} itens concluídos</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: allItems.length ? `${checked / allItems.length * 100}%` : "0%" }}/></div></div>
+    <div><Link href="/lists" className="text-sm text-muted-foreground hover:underline">← Minhas listas</Link><div className="mt-3 flex items-center gap-3"><span className="text-5xl">{list.emoji}</span><div><div className="flex flex-wrap items-center gap-2"><h1 className="text-3xl font-extrabold">{list.name}</h1><button onClick={() => { const next = prompt("Novo nome da lista", list.name); if (next?.trim()) updateList(list.id, next.trim()); }} aria-label="Renomear lista" className="text-xs text-muted-foreground underline">Renomear</button></div><p className="text-sm text-muted-foreground">{checked} de {allItems.length} itens concluídos</p></div></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: allItems.length ? `${checked / allItems.length * 100}%` : "0%" }}/></div></div>
+    <section className="rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card)">
+      <h2 className="mb-3 font-extrabold">Pessoas nesta lista 👥</h2>
+      <ul className="space-y-2">{(list.members ?? []).map((member) => <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted p-3"><div><p className="font-semibold">{member.name}</p><p className="text-xs text-muted-foreground">{member.email}</p></div>{member.role === "owner" ? <span className="rounded-full bg-pastel-yellow px-3 py-1 text-xs font-bold">Dono</span> : <div className="flex items-center gap-2"><select aria-label={`Permissão de ${member.name}`} value={member.role} onChange={(event) => updateMemberRole(list.id, member.id, event.target.value as "editor" | "viewer")} className="rounded-full border border-border bg-white px-2 py-1 text-xs"><option value="editor">Editor</option><option value="viewer">Leitor</option></select><button onClick={() => { if (confirm(`Remover ${member.name} da lista?`)) removeMember(list.id, member.id); }} className="text-xs text-red-700 underline">Remover</button></div>}</li>)}</ul>
+      <p className="mt-3 text-xs text-muted-foreground">Convide pessoas pela aba Convites. Papéis simulados neste modo local.</p>
+    </section>
     {list.categories.map((category) => <section key={category.id} className="rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card)">
       <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold">{category.emoji} {category.name}</h2><button onClick={() => { if (confirm("Excluir esta categoria e seus itens?")) deleteCategory(list.id, category.id); }} aria-label={`Excluir categoria ${category.name}`} className="text-xs text-muted-foreground underline">Excluir</button></div>
       {category.items.length === 0 && <p className="pb-3 text-sm text-muted-foreground">Nenhum item por aqui ainda.</p>}
