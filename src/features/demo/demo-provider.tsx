@@ -170,7 +170,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     const invitationQuery = query(collection(db, "invitations"), where("inviteeEmail", "==", user.email.toLowerCase()));
     return onSnapshot(invitationQuery, (snapshot) => setReceivedInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
-      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token };
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "received" };
     })), (error) => console.error("Failed to load received invitations", error));
   }, [db, user]);
 
@@ -179,7 +179,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     const invitationQuery = query(collection(db, "invitations"), where("invitedBy", "==", user.uid));
     return onSnapshot(invitationQuery, (snapshot) => setSentInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
-      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token };
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "sent" };
     })), (error) => console.error("Failed to load sent invitations", error));
   }, [db, user]);
 
