@@ -153,6 +153,11 @@ describe("items and categories", () => {
     const ref = doc(dbOf("editor"), "lists", LIST, "items", "i2");
     await assertFails(setDoc(ref, { ...itemData, extra: "x" }));
   });
+
+  it("should deny creating an item on behalf of another user", async () => {
+    const ref = doc(dbOf("editor"), "lists", LIST, "items", "i3");
+    await assertFails(setDoc(ref, { ...itemData, createdBy: "owner" }));
+  });
 });
 
 describe("lists", () => {
