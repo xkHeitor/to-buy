@@ -22,7 +22,7 @@ export function DemoListDetail() {
     event.preventDefault(); if (!categoryName.trim()) return;
     createCategory(list.id, categoryName.trim(), categoryEmoji); setCategoryName(""); setCategoryEmoji("✨");
   }
-  function addItem(event: React.FormEvent<HTMLFormElement>, categoryId: string) {
+  function addItem(event: FormEvent<HTMLFormElement>, categoryId: string) {
     event.preventDefault(); const name = newItem[categoryId]?.trim(); if (!name) return;
     createItem(list.id, categoryId, name, itemEmoji[categoryId] || "🛍️", Math.max(1, Number(quantity[categoryId] || 1)));
     setNewItem((s) => ({ ...s, [categoryId]: "" })); setQuantity((s) => ({ ...s, [categoryId]: "1" }));
