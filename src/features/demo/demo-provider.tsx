@@ -1,94 +1,242 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  collection,
+  collectionGroup,
+  deleteDoc,
+  doc,
+  getDocs,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentData,
+  type Unsubscribe,
+} from "firebase/firestore";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { clientDb } from "@/data/firebase/client";
+import { useAuthUser } from "@/features/auth/components/auth-gate";
 
 export type DemoItem = { id: string; name: string; emoji: string; quantity: number; checked: boolean };
 export type DemoCategory = { id: string; name: string; emoji: string; items: DemoItem[] };
 export type DemoMember = { id: string; name: string; email: string; role: "owner" | "editor" | "viewer" };
 export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined" };
 export type DemoList = { id: string; name: string; emoji: string; color: string; categories: DemoCategory[]; members?: DemoMember[]; updatedAt: string };
-type DemoState = { lists: DemoList[]; invitations: DemoInvitation[] };
-type DemoContextValue = DemoState & {
-  createList: (name: string, emoji: string, color: string) => string;
-  deleteList: (id: string) => void;
-  createCategory: (listId: string, name: string, emoji: string) => void;
-  deleteCategory: (listId: string, categoryId: string) => void;
-  createItem: (listId: string, categoryId: string, name: string, emoji: string, quantity: number) => void;
-  toggleItem: (listId: string, categoryId: string, itemId: string) => void;
-  deleteItem: (listId: string, categoryId: string, itemId: string) => void;
-  updateList: (id: string, name: string) => void;
-  createInvitation: (listId: string, email: string, role: "editor" | "viewer") => void;
-  acceptInvitation: (id: string) => void;
-  declineInvitation: (id: string) => void;
-  updateMemberRole: (listId: string, memberId: string, role: "editor" | "viewer") => void;
-  removeMember: (listId: string, memberId: string) => void;
+type InvitationInput = Omit<DemoInvitation, "id" | "status">;
+
+type DemoContextValue = {
+  lists: DemoList[];
+  invitations: DemoInvitation[];
+  loading: boolean;
+  createList: (name: string, emoji: string, color: string) => Promise<string>;
+  deleteList: (id: string) => Promise<void>;
+  createCategory: (listId: string, name: string, emoji: string) => Promise<void>;
+  deleteCategory: (listId: string, categoryId: string) => Promise<void>;
+  createItem: (listId: string, categoryId: string, name: string, emoji: string, quantity: number) => Promise<void>;
+  toggleItem: (listId: string, categoryId: string, itemId: string) => Promise<void>;
+  deleteItem: (listId: string, categoryId: string, itemId: string) => Promise<void>;
+  updateList: (id: string, name: string) => Promise<void>;
+  createInvitation: (listId: string, email: string, role: "editor" | "viewer") => Promise<void>;
+  acceptInvitation: (id: string) => Promise<void>;
+  declineInvitation: (id: string) => Promise<void>;
+  updateMemberRole: (listId: string, memberId: string, role: "editor" | "viewer") => Promise<void>;
+  removeMember: (listId: string, memberId: string) => Promise<void>;
 };
 
-const STORAGE_KEY = "to-buy-demo-v1";
+const DemoContext = createContext<DemoContextValue | null>(null);
+const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+const makeId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
 const owner = { id: "local-demo-user", name: "Você", email: "demo@to-buy.local", role: "owner" as const };
-const seed: DemoState = { invitations: [], lists: [
+type LocalState = { lists: DemoList[]; invitations: DemoInvitation[] };
+const seed: LocalState = { invitations: [], lists: [
   { id: "mercado", name: "Mercado da semana", emoji: "🛒", color: "mint", updatedAt: new Date().toISOString(), members: [owner], categories: [
     { id: "hortifruti", name: "Hortifruti", emoji: "🥑", items: [{ id: "i1", name: "Abacate", emoji: "🥑", quantity: 2, checked: false }, { id: "i2", name: "Banana", emoji: "🍌", quantity: 6, checked: true }] },
-    { id: "limpeza", name: "Limpeza", emoji: "🧼", items: [{ id: "i3", name: "Detergente", emoji: "🧴", quantity: 1, checked: false }] }
+    { id: "limpeza", name: "Limpeza", emoji: "🧼", items: [{ id: "i3", name: "Detergente", emoji: "🧴", quantity: 1, checked: false }] },
   ] },
   { id: "casa", name: "Coisinhas para casa", emoji: "🏡", color: "lavender", updatedAt: new Date().toISOString(), members: [owner], categories: [
-    { id: "geral", name: "Geral", emoji: "✨", items: [{ id: "i4", name: "Lâmpada LED", emoji: "💡", quantity: 2, checked: false }] }
-  ] }
+    { id: "geral", name: "Geral", emoji: "✨", items: [{ id: "i4", name: "Lâmpada LED", emoji: "💡", quantity: 2, checked: false }] },
+  ] },
 ] };
 
-const DemoContext = createContext<DemoContextValue | null>(null);
-const makeId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
-
-export function DemoProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<DemoState>(seed);
-  const [ready, setReady] = useState(false);
+function LocalProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<LocalState>(seed);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    let savedState: DemoState | null = null;
+    let saved: LocalState | null = null;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<DemoState>;
-        savedState = { lists: parsed.lists ?? seed.lists, invitations: parsed.invitations ?? [] };
-      }
-    } catch { /* Start with sample data if local storage is unavailable. */ }
+      const raw = localStorage.getItem("to-buy-demo-v1");
+      if (raw) saved = JSON.parse(raw) as LocalState;
+    } catch { /* Use sample data when local storage is unavailable. */ }
     queueMicrotask(() => {
       if (!active) return;
-      if (savedState) setState(savedState);
-      setReady(true);
+      if (saved) setState(saved);
+      setLoading(false);
     });
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [ready, state]);
+    if (!loading) localStorage.setItem("to-buy-demo-v1", JSON.stringify(state));
+  }, [loading, state]);
 
   const value = useMemo<DemoContextValue>(() => ({
-    ...state,
-    createList: (name, emoji, color) => {
+    ...state, loading,
+    createList: async (name, emoji, color) => {
       const id = makeId();
       setState((s) => ({ ...s, lists: [{ id, name, emoji, color, updatedAt: new Date().toISOString(), members: [owner], categories: [{ id: makeId(), name: "Geral", emoji: "✨", items: [] }] }, ...s.lists] }));
       return id;
     },
-    deleteList: (id) => setState((s) => ({ ...s, lists: s.lists.filter((list) => list.id !== id), invitations: s.invitations.filter((invite) => invite.listId !== id) })),
-    createCategory: (listId, name, emoji) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: [...list.categories, { id: makeId(), name, emoji, items: [] }] } : list) })),
-    deleteCategory: (listId, categoryId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.filter((category) => category.id !== categoryId) } : list) })),
-    createItem: (listId, categoryId, name, emoji, quantity) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: [...category.items, { id: makeId(), name, emoji, quantity, checked: false }] } : category) } : list) })),
-    toggleItem: (listId, categoryId, itemId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: category.items.map((item) => item.id === itemId ? { ...item, checked: !item.checked } : item) } : category) } : list) })),
-    deleteItem: (listId, categoryId, itemId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: category.items.filter((item) => item.id !== itemId) } : category) } : list) })),
-    updateList: (id, name) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === id ? { ...list, name } : list) })),
-    createInvitation: (listId, email, role) => setState((s) => ({ ...s, invitations: [{ id: makeId(), listId, email, role, status: "pending" }, ...s.invitations] })),
-    acceptInvitation: (id) => setState((s) => {
+    deleteList: async (id) => setState((s) => ({ ...s, lists: s.lists.filter((list) => list.id !== id), invitations: s.invitations.filter((invite) => invite.listId !== id) })),
+    createCategory: async (listId, name, emoji) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: [...list.categories, { id: makeId(), name, emoji, items: [] }] } : list) })),
+    deleteCategory: async (listId, categoryId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.filter((category) => category.id !== categoryId) } : list) })),
+    createItem: async (listId, categoryId, name, emoji, quantity) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: [...category.items, { id: makeId(), name, emoji, quantity, checked: false }] } : category) } : list) })),
+    toggleItem: async (listId, categoryId, itemId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: category.items.map((item) => item.id === itemId ? { ...item, checked: !item.checked } : item) } : category) } : list) })),
+    deleteItem: async (listId, categoryId, itemId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: category.items.filter((item) => item.id !== itemId) } : category) } : list) })),
+    updateList: async (id, name) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === id ? { ...list, name } : list) })),
+    createInvitation: async (listId, email, role) => setState((s) => ({ ...s, invitations: [{ id: makeId(), listId, email, role, status: "pending" }, ...s.invitations] })),
+    acceptInvitation: async (id) => setState((s) => {
       const invitation = s.invitations.find((entry) => entry.id === id);
       if (!invitation) return s;
       const guest = { id: invitation.id, name: invitation.email.split("@")[0], email: invitation.email, role: invitation.role };
       return { ...s, invitations: s.invitations.map((entry) => entry.id === id ? { ...entry, status: "accepted" } : entry), lists: s.lists.map((list) => list.id === invitation.listId && !list.members?.some((member) => member.email === invitation.email) ? { ...list, members: [...(list.members ?? [owner]), guest] } : list) };
     }),
-    declineInvitation: (id) => setState((s) => ({ ...s, invitations: s.invitations.map((entry) => entry.id === id ? { ...entry, status: "declined" } : entry) })),
-    updateMemberRole: (listId, memberId, role) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, members: (list.members ?? [owner]).map((member) => member.id === memberId && member.role !== "owner" ? { ...member, role } : member) } : list) })),
-    removeMember: (listId, memberId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, members: (list.members ?? [owner]).filter((member) => member.id !== memberId || member.role === "owner") } : list) })),
-  }), [state]);
+    declineInvitation: async (id) => setState((s) => ({ ...s, invitations: s.invitations.map((entry) => entry.id === id ? { ...entry, status: "declined" } : entry) })),
+    updateMemberRole: async (listId, memberId, role) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, members: (list.members ?? [owner]).map((member) => member.id === memberId && member.role !== "owner" ? { ...member, role } : member) } : list) })),
+    removeMember: async (listId, memberId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, members: (list.members ?? [owner]).filter((member) => member.id !== memberId || member.role === "owner") } : list) })),
+  }), [state, loading]);
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
+}
+
+type ListSnapshot = { data: DocumentData; categories: DocumentData[]; items: DocumentData[]; members: DocumentData[] };
+function FirestoreProvider({ children }: { children: ReactNode }) {
+  const user = useAuthUser();
+  const db = useMemo(() => clientDb(), []);
+  const [listIds, setListIds] = useState<string[]>([]);
+  const [snapshots, setSnapshots] = useState<Record<string, ListSnapshot>>({});
+  const [invitations, setInvitations] = useState<DemoInvitation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const subscriptions = useRef(new Map<string, Unsubscribe[]>());
+
+  useEffect(() => {
+    if (!user) return;
+    const membershipsQuery = query(collectionGroup(db, "members"), where("uid", "==", user.uid));
+    return onSnapshot(membershipsQuery, (snapshot) => {
+      const ids = snapshot.docs.map((entry) => entry.ref.parent.parent?.id).filter((id): id is string => Boolean(id));
+      setListIds([...new Set(ids)]);
+      setLoading(false);
+    }, (error) => { console.error("Failed to load memberships", error); setLoading(false); });
+  }, [db, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const next = new Set(listIds);
+    for (const [listId, unsubs] of subscriptions.current) {
+      if (!next.has(listId)) { unsubs.forEach((unsubscribe) => unsubscribe()); subscriptions.current.delete(listId); }
+    }
+    for (const listId of listIds) {
+      if (subscriptions.current.has(listId)) continue;
+      const root = doc(db, "lists", listId);
+      const unsubs: Unsubscribe[] = [
+        onSnapshot(root, (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { categories: [], items: [], members: [] }), data: snapshot.data() ?? {} } }))),
+        onSnapshot(collection(db, "lists", listId, "categories"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, items: [], members: [] }), categories: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } }))),
+        onSnapshot(collection(db, "lists", listId, "items"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], members: [] }), items: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } }))),
+        onSnapshot(collection(db, "lists", listId, "members"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], items: [] }), members: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } }))),
+      ];
+      subscriptions.current.set(listId, unsubs);
+    }
+    return () => { /* Subscriptions are reconciled when membership IDs change and on unmount below. */ };
+  }, [db, listIds, user]);
+
+  useEffect(() => () => {
+    subscriptions.current.forEach((unsubs) => unsubs.forEach((unsubscribe) => unsubscribe()));
+    subscriptions.current.clear();
+  }, []);
+
+  useEffect(() => {
+    if (!user?.email) return;
+    const invitationQuery = query(collection(db, "invitations"), where("inviteeEmail", "==", user.email.toLowerCase()));
+    return onSnapshot(invitationQuery, (snapshot) => setInvitations(snapshot.docs.map((entry) => {
+      const data = entry.data();
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status };
+    })));
+  }, [db, user]);
+
+  const lists = useMemo<DemoList[]>(() => listIds.flatMap((id) => {
+    const snapshot = snapshots[id];
+    if (!snapshot?.data) return [];
+    const categories = snapshot.categories.map((category) => ({
+      id: String(category.id), name: String(category.name), emoji: String(category.emoji),
+      items: snapshot.items.filter((item) => item.categoryId === category.id).map((item) => ({
+        id: String(item.id), name: String(item.name), emoji: String(item.emoji), quantity: Number(item.quantity), checked: Boolean(item.checked),
+      })),
+    }));
+    const members = snapshot.members.map((member) => ({
+      id: String(member.uid ?? member.id), name: String(member.displayName ?? member.email ?? member.uid ?? "Participante"),
+      email: String(member.email ?? ""), role: member.role as DemoMember["role"],
+    }));
+    const updatedAt = snapshot.data.updatedAt?.toDate?.().toISOString?.() ?? new Date().toISOString();
+    return [{ id, name: String(snapshot.data.name ?? "Lista"), emoji: String(snapshot.data.emoji ?? "🛒"), color: String(snapshot.data.color ?? "mint"), categories, members, updatedAt }];
+  }), [listIds, snapshots]);
+
+  const value = useMemo<DemoContextValue>(() => ({
+    lists, invitations, loading,
+    createList: async (name, emoji, color) => {
+      if (!user) throw new Error("not-authenticated");
+      const listRef = doc(collection(db, "lists"));
+      const batch = writeBatch(db);
+      batch.set(listRef, { name, emoji, color, ownerId: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      batch.set(doc(db, "lists", listRef.id, "members", user.uid), { uid: user.uid, role: "owner", invitedBy: user.uid, joinedAt: serverTimestamp(), displayName: user.displayName ?? user.email ?? "Você", email: user.email ?? "" });
+      const categoryRef = doc(collection(db, "lists", listRef.id, "categories"));
+      batch.set(categoryRef, { name: "Geral", emoji: "✨", order: 0, createdAt: serverTimestamp() });
+      await batch.commit();
+      return listRef.id;
+    },
+    deleteList: async () => { throw new Error("list-delete-requires-admin"); },
+    createCategory: async (listId, name, emoji) => {
+      const ref = doc(collection(db, "lists", listId, "categories"));
+      await setDoc(ref, { name, emoji, order: lists.find((list) => list.id === listId)?.categories.length ?? 0, createdAt: serverTimestamp() });
+    },
+    deleteCategory: async (listId, categoryId) => {
+      const items = await getDocs(query(collection(db, "lists", listId, "items"), where("categoryId", "==", categoryId)));
+      const batch = writeBatch(db);
+      items.docs.forEach((item) => batch.delete(item.ref));
+      batch.delete(doc(db, "lists", listId, "categories", categoryId));
+      await batch.commit();
+    },
+    createItem: async (listId, categoryId, name, emoji, quantity) => {
+      const ref = doc(collection(db, "lists", listId, "items"));
+      await setDoc(ref, { name, emoji, categoryId, quantity, checked: false, createdBy: user?.uid ?? "", createdAt: serverTimestamp() });
+    },
+    toggleItem: async (listId, _categoryId, itemId) => {
+      const item = lists.find((list) => list.id === listId)?.categories.flatMap((category) => category.items).find((entry) => entry.id === itemId);
+      if (!item) return;
+      await updateDoc(doc(db, "lists", listId, "items", itemId), { checked: !item.checked });
+    },
+    deleteItem: async (listId, _categoryId, itemId) => deleteDoc(doc(db, "lists", listId, "items", itemId)),
+    updateList: async (id, name) => updateDoc(doc(db, "lists", id), { name, updatedAt: serverTimestamp() }),
+    createInvitation: async (_listId, _email, _role) => { throw new Error("invitation-create-requires-admin"); },
+    acceptInvitation: async (_id) => { throw new Error("invitation-accept-requires-admin"); },
+    declineInvitation: async (_id) => { throw new Error("invitation-decline-requires-admin"); },
+    updateMemberRole: async (listId, memberId, role) => updateDoc(doc(db, "lists", listId, "members", memberId), { role }),
+    removeMember: async (listId, memberId) => deleteDoc(doc(db, "lists", listId, "members", memberId)),
+  }), [db, invitations, lists, loading, user]);
+
+  return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
+}
+
+export function DemoProvider({ children }: { children: ReactNode }) {
+  return demoMode ? <LocalProvider>{children}</LocalProvider> : <FirestoreProvider>{children}</FirestoreProvider>;
 }
 
 export function useDemo() {
