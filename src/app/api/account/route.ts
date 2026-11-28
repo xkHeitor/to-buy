@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/data/firebase/admin";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { verifyApiUser } from "@/features/auth/server/verify-api-user";
 
-async function deleteQueryInBatches(docs: FirebaseFirestore.QueryDocumentSnapshot[]) {
+async function deleteQueryInBatches(docs: QueryDocumentSnapshot[]) {
   for (let offset = 0; offset < docs.length; offset += 450) {
     const batch = adminDb().batch();
     docs.slice(offset, offset + 450).forEach((entry) => batch.delete(entry.ref));
