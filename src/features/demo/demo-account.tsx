@@ -1,6 +1,6 @@
 "use client";
 
-import { deleteUser, signOut } from "firebase/auth";
+import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { clientAuth } from "@/data/firebase/client";
