@@ -1,5 +1,6 @@
 "use client";
 
+import type { Firestore } from "firebase/firestore";
 import {
   collection,
   collectionGroup,
@@ -121,7 +122,18 @@ function LocalProvider({ children }: { children: ReactNode }) {
 type ListSnapshot = { data: DocumentData; categories: DocumentData[]; items: DocumentData[]; members: DocumentData[] };
 function FirestoreProvider({ children }: { children: ReactNode }) {
   const user = useAuthUser();
-  const db = useMemo(() => clientDb(), []);
+  const [db, setDb] = useState<Firestore | null>(null);
+
+  // Firestore's browser SDK reads the current time during initialization.
+  // Defer it until after hydration so Next.js prerendering stays deterministic.
+  useEffect(() => {
+    try {
+      setDb(clientDb());
+    } catch (error) {
+      console.error("Failed to initialize Firestore", error);
+      setLoading(false);
+    }
+  }, []);
   const [listIds, setListIds] = useState<string[]>([]);
   const [snapshots, setSnapshots] = useState<Record<string, ListSnapshot>>({});
   const [receivedInvitations, setReceivedInvitations] = useState<DemoInvitation[]>([]);
@@ -131,7 +143,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   const subscriptions = useRef(new Map<string, Unsubscribe[]>());
 
   useEffect(() => {
-    if (!user) return;
+    if (!db || !user) return;
     const membershipsQuery = query(collectionGroup(db, "members"), where("uid", "==", user.uid));
     return onSnapshot(membershipsQuery, (snapshot) => {
       const ids = snapshot.docs.map((entry) => entry.ref.parent.parent?.id).filter((id): id is string => Boolean(id));
@@ -141,7 +153,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   }, [db, user]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!db || !user) return;
     const next = new Set(listIds);
     for (const [listId, unsubs] of subscriptions.current) {
       if (!next.has(listId)) {
@@ -174,7 +186,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!user?.email) return;
+    if (!db || !user?.email) return;
     const invitationQuery = query(collection(db, "invitations"), where("inviteeEmail", "==", user.email.toLowerCase()));
     return onSnapshot(invitationQuery, (snapshot) => setReceivedInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
@@ -183,7 +195,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   }, [db, user]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!db || !user) return;
     const invitationQuery = query(collection(db, "invitations"), where("invitedBy", "==", user.uid));
     return onSnapshot(invitationQuery, (snapshot) => setSentInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
@@ -204,15 +216,16 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       id: String(member.uid ?? member.id), name: String(member.displayName ?? member.email ?? member.uid ?? "Participante"),
       email: String(member.email ?? ""), role: member.role as DemoMember["role"],
     }));
-    const updatedAt = snapshot.data.updatedAt?.toDate?.().toISOString?.() ?? new Date().toISOString();
+    const updatedAt = snapshot.data.updatedAt?.toDate?.().toISOString?.() ?? "";
     return [{ id, name: String(snapshot.data.name ?? "Lista"), emoji: String(snapshot.data.emoji ?? "🛒"), color: String(snapshot.data.color ?? "mint"), categories, members, updatedAt }];
   }), [listIds, snapshots]);
 
-  const isLoading = loading || listIds.some((id) => !snapshots[id]?.data);
+  const isLoading = !db || loading || listIds.some((id) => !snapshots[id]?.data);
   const value = useMemo<DemoContextValue>(() => ({
     lists, invitations, loading: isLoading,
     createList: async (name, emoji, color) => {
       if (!user) throw new Error("not-authenticated");
+      if (!db) throw new Error("firestore-not-ready");
       const listRef = doc(collection(db, "lists"));
       const batch = writeBatch(db);
       batch.set(listRef, { name, emoji, color, ownerId: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -223,6 +236,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       return listRef.id;
     },
     deleteList: async (id) => {
+      if (!db || !user) throw new Error("firestore-not-ready");
       subscriptions.current.get(id)?.forEach((unsubscribe) => unsubscribe());
       subscriptions.current.delete(id);
       setSnapshots((current) => {
@@ -242,10 +256,12 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       }
     },
     createCategory: async (listId, name, emoji) => {
+      if (!db) throw new Error("firestore-not-ready");
       const ref = doc(collection(db, "lists", listId, "categories"));
       await setDoc(ref, { name, emoji, order: lists.find((list) => list.id === listId)?.categories.length ?? 0, createdAt: serverTimestamp() });
     },
     deleteCategory: async (listId, categoryId) => {
+      if (!db) throw new Error("firestore-not-ready");
       const items = await getDocs(query(collection(db, "lists", listId, "items"), where("categoryId", "==", categoryId)));
       const batch = writeBatch(db);
       items.docs.forEach((item) => batch.delete(item.ref));
@@ -253,22 +269,32 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       await batch.commit();
     },
     createItem: async (listId, categoryId, name, emoji, quantity) => {
+      if (!db || !user) throw new Error("firestore-not-ready");
       const ref = doc(collection(db, "lists", listId, "items"));
       await setDoc(ref, { name, emoji, categoryId, quantity, checked: false, createdBy: user?.uid ?? "", createdAt: serverTimestamp() });
     },
     toggleItem: async (listId, _categoryId, itemId) => {
+      if (!db) throw new Error("firestore-not-ready");
       const item = lists.find((list) => list.id === listId)?.categories.flatMap((category) => category.items).find((entry) => entry.id === itemId);
       if (!item) return;
       await updateDoc(doc(db, "lists", listId, "items", itemId), { checked: !item.checked });
     },
-    deleteItem: async (listId, _categoryId, itemId) => deleteDoc(doc(db, "lists", listId, "items", itemId)),
-    updateList: async (id, name) => updateDoc(doc(db, "lists", id), { name, updatedAt: serverTimestamp() }),
+    deleteItem: async (listId, _categoryId, itemId) => {
+      if (!db) throw new Error("firestore-not-ready");
+      await deleteDoc(doc(db, "lists", listId, "items", itemId));
+    },
+    updateList: async (id, name) => {
+      if (!db) throw new Error("firestore-not-ready");
+      await updateDoc(doc(db, "lists", id), { name, updatedAt: serverTimestamp() });
+    },
     createInvitation: async (listId, email, role) => {
+      if (!user) throw new Error("not-authenticated");
       const token = await user?.getIdToken();
       const response = await fetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ listId, email, role }) });
       if (!response.ok) throw new Error("invitation-create-failed");
     },
     acceptInvitation: async (id) => {
+      if (!user) throw new Error("not-authenticated");
       const invitation = invitations.find((entry) => entry.id === id);
       if (!invitation?.token) throw new Error("invitation-token-missing");
       const token = await user?.getIdToken();
@@ -276,14 +302,21 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       if (!response.ok) throw new Error("invitation-accept-failed");
     },
     declineInvitation: async (id) => {
+      if (!user) throw new Error("not-authenticated");
       const invitation = invitations.find((entry) => entry.id === id);
       if (!invitation?.token) throw new Error("invitation-token-missing");
       const token = await user?.getIdToken();
       const response = await fetch("/api/invitations/" + id, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "decline", token: invitation.token }) });
       if (!response.ok) throw new Error("invitation-decline-failed");
     },
-    updateMemberRole: async (listId, memberId, role) => updateDoc(doc(db, "lists", listId, "members", memberId), { role }),
-    removeMember: async (listId, memberId) => deleteDoc(doc(db, "lists", listId, "members", memberId)),
+    updateMemberRole: async (listId, memberId, role) => {
+      if (!db) throw new Error("firestore-not-ready");
+      await updateDoc(doc(db, "lists", listId, "members", memberId), { role });
+    },
+    removeMember: async (listId, memberId) => {
+      if (!db) throw new Error("firestore-not-ready");
+      await deleteDoc(doc(db, "lists", listId, "members", memberId));
+    },
   }), [db, invitations, isLoading, lists, user]);
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
