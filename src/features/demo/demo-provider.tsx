@@ -153,14 +153,22 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
           return remaining;
         });
       }
-        onSnapshot(collection(db, "lists", listId, "members"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], items: [] }), members: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => console.error(`Failed to observe members for list ${listId}`, error)),
-      ];
-      subscriptions.current.set(listId, unsubs);
     }
+    for (const listId of listIds) {
+      if (subscriptions.current.has(listId)) continue;
+      const root = doc(db, "lists", listId);
+      const unsubs: Unsubscribe[] = [
         onSnapshot(root, (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { categories: [], items: [], members: [] }), data: snapshot.data() ?? {} } })), (error) => console.error(`Failed to observe list ${listId} document`, error)),
         onSnapshot(query(collection(db, "lists", listId, "categories"), orderBy("order")), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, items: [], members: [] }), categories: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => console.error(`Failed to observe categories for list ${listId}`, error)),
         onSnapshot(query(collection(db, "lists", listId, "items"), orderBy("createdAt")), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], members: [] }), items: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => console.error(`Failed to observe items for list ${listId}`, error)),
         onSnapshot(collection(db, "lists", listId, "members"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], items: [] }), members: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => console.error(`Failed to observe members for list ${listId}`, error)),
+      ];
+      subscriptions.current.set(listId, unsubs);
+    }
+    return () => { /* Subscriptions are reconciled when membership IDs change and on unmount below. */ };
+  }, [db, listIds, user]);
+
+  useEffect(() => () => {
     subscriptions.current.forEach((unsubs) => unsubs.forEach((unsubscribe) => unsubscribe()));
     subscriptions.current.clear();
   }, []);
