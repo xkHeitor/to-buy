@@ -4,7 +4,7 @@ import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { clientAuth } from "@/data/firebase/client";
 
-const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true" || process.env.NODE_ENV !== "production";
 
 export async function endSession(): Promise<void> {
   if (demoMode) {
