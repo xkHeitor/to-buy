@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useDemo } from "./demo-provider";
+import { EmojiPicker } from "@/shared/ui/emoji-picker";
 
 const colors = [{ id: "mint", label: "Menta", className: "bg-pastel-mint" }, { id: "pink", label: "Rosa", className: "bg-pastel-pink" }, { id: "lavender", label: "Lavanda", className: "bg-pastel-lavender" }, { id: "yellow", label: "Amarelo", className: "bg-pastel-yellow" }];
 
@@ -25,7 +26,7 @@ export function DemoLists() {
     </div>
     {creating && <form onSubmit={submit} className="rounded-(--radius-card) border border-border bg-white p-5 shadow-(--shadow-card)">
       <h2 className="mb-3 text-lg font-bold">Criar uma lista</h2>
-      <div className="flex gap-2"><input aria-label="Emoji da lista" value={emoji} onChange={(e) => setEmoji(e.target.value)} className="w-16 rounded-xl border border-border p-3 text-center" maxLength={4}/><input autoFocus aria-label="Nome da lista" placeholder="Ex.: Compras do mês" value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-border p-3" maxLength={60}/></div>
+      <div className="flex gap-2"><EmojiPicker label="Emoji da lista" value={emoji} onChange={setEmoji}/><input autoFocus aria-label="Nome da lista" placeholder="Ex.: Compras do mês" value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-border p-3" maxLength={60}/></div>
       <div className="mt-3 flex flex-wrap gap-2">{colors.map((item) => <button key={item.id} type="button" onClick={() => setColor(item.id)} aria-pressed={color === item.id} className={`rounded-full px-3 py-2 text-sm ${item.className} ${color === item.id ? "ring-2 ring-foreground" : ""}`}>{item.label}</button>)}</div>
       <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => setCreating(false)} className="rounded-full px-4 py-2">Cancelar</button><button className="rounded-full bg-primary px-5 py-2 font-bold">Criar lista</button></div>
     </form>}
