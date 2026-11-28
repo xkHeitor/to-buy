@@ -33,3 +33,5 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+        env:
+          NEXT_PUBLIC_DEMO_MODE: "true"
