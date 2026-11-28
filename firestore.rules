@@ -146,7 +146,10 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.auth.uid == memberUid
           && request.resource.data.keys().hasOnly(['uid', 'role', 'invitedBy', 'joinedAt', 'displayName', 'email'])
+          && request.resource.data.keys().hasAll(['uid', 'role', 'invitedBy', 'joinedAt'])
           && request.resource.data.uid == memberUid
+          && request.resource.data.invitedBy is string
+          && request.resource.data.joinedAt is timestamp
           && request.resource.data.role == 'owner'
           && (!('displayName' in request.resource.data) || validText(request.resource.data.displayName, 100))
           && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email)
