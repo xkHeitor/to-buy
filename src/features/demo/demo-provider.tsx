@@ -31,7 +31,7 @@ import { useAuthUser } from "@/features/auth/components/auth-gate";
 export type DemoItem = { id: string; name: string; emoji: string; quantity: number; checked: boolean };
 export type DemoCategory = { id: string; name: string; emoji: string; items: DemoItem[] };
 export type DemoMember = { id: string; name: string; email: string; role: "owner" | "editor" | "viewer" };
-export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined" };
+export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined"; token?: string };
 export type DemoList = { id: string; name: string; emoji: string; color: string; categories: DemoCategory[]; members?: DemoMember[]; updatedAt: string };
 type InvitationInput = Omit<DemoInvitation, "id" | "status">;
 
@@ -124,7 +124,9 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   const db = useMemo(() => clientDb(), []);
   const [listIds, setListIds] = useState<string[]>([]);
   const [snapshots, setSnapshots] = useState<Record<string, ListSnapshot>>({});
-  const [invitations, setInvitations] = useState<DemoInvitation[]>([]);
+  const [receivedInvitations, setReceivedInvitations] = useState<DemoInvitation[]>([]);
+  const [sentInvitations, setSentInvitations] = useState<DemoInvitation[]>([]);
+  const invitations = useMemo(() => [...new Map([...receivedInvitations, ...sentInvitations].map((invite) => [invite.id, invite])).values()], [receivedInvitations, sentInvitations]);
   const [loading, setLoading] = useState(true);
   const subscriptions = useRef(new Map<string, Unsubscribe[]>());
 
@@ -166,10 +168,19 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user?.email) return;
     const invitationQuery = query(collection(db, "invitations"), where("inviteeEmail", "==", user.email.toLowerCase()));
-    return onSnapshot(invitationQuery, (snapshot) => setInvitations(snapshot.docs.map((entry) => {
+    return onSnapshot(invitationQuery, (snapshot) => setReceivedInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
-      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status };
-    })));
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token };
+    })), (error) => console.error("Failed to load received invitations", error));
+  }, [db, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    const invitationQuery = query(collection(db, "invitations"), where("invitedBy", "==", user.uid));
+    return onSnapshot(invitationQuery, (snapshot) => setSentInvitations(snapshot.docs.map((entry) => {
+      const data = entry.data();
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token };
+    })), (error) => console.error("Failed to load sent invitations", error));
   }, [db, user]);
 
   const lists = useMemo<DemoList[]>(() => listIds.flatMap((id) => {
@@ -202,7 +213,11 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       await batch.commit();
       return listRef.id;
     },
-    deleteList: async () => { throw new Error("list-delete-requires-admin"); },
+    deleteList: async (id) => {
+      const token = await user?.getIdToken();
+      const response = await fetch("/api/lists/" + id, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+      if (!response.ok) throw new Error("list-delete-failed");
+    },
     createCategory: async (listId, name, emoji) => {
       const ref = doc(collection(db, "lists", listId, "categories"));
       await setDoc(ref, { name, emoji, order: lists.find((list) => list.id === listId)?.categories.length ?? 0, createdAt: serverTimestamp() });
@@ -225,9 +240,25 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     },
     deleteItem: async (listId, _categoryId, itemId) => deleteDoc(doc(db, "lists", listId, "items", itemId)),
     updateList: async (id, name) => updateDoc(doc(db, "lists", id), { name, updatedAt: serverTimestamp() }),
-    createInvitation: async (_listId, _email, _role) => { throw new Error("invitation-create-requires-admin"); },
-    acceptInvitation: async (_id) => { throw new Error("invitation-accept-requires-admin"); },
-    declineInvitation: async (_id) => { throw new Error("invitation-decline-requires-admin"); },
+    createInvitation: async (listId, email, role) => {
+      const token = await user?.getIdToken();
+      const response = await fetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ listId, email, role }) });
+      if (!response.ok) throw new Error("invitation-create-failed");
+    },
+    acceptInvitation: async (id) => {
+      const invitation = invitations.find((entry) => entry.id === id);
+      if (!invitation?.token) throw new Error("invitation-token-missing");
+      const token = await user?.getIdToken();
+      const response = await fetch("/api/invitations/" + id, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "accept", token: invitation.token }) });
+      if (!response.ok) throw new Error("invitation-accept-failed");
+    },
+    declineInvitation: async (id) => {
+      const invitation = invitations.find((entry) => entry.id === id);
+      if (!invitation?.token) throw new Error("invitation-token-missing");
+      const token = await user?.getIdToken();
+      const response = await fetch("/api/invitations/" + id, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "decline", token: invitation.token }) });
+      if (!response.ok) throw new Error("invitation-decline-failed");
+    },
     updateMemberRole: async (listId, memberId, role) => updateDoc(doc(db, "lists", listId, "members", memberId), { role }),
     removeMember: async (listId, memberId) => deleteDoc(doc(db, "lists", listId, "members", memberId)),
   }), [db, invitations, lists, loading, user]);
