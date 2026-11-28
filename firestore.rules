@@ -51,7 +51,7 @@ service cloud.firestore {
         && data.keys().hasAll(['name', 'emoji', 'color', 'ownerId', 'createdAt', 'updatedAt'])
         && validText(data.name, 60)
         && validText(data.emoji, 16)
-        && data.color in ['pink', 'mint', 'lavender', 'yellow']
+        && data.color in ['mint', 'pink', 'lavender', 'yellow', 'peach', 'coral', 'blue', 'sky', 'green', 'teal', 'lilac', 'gray']
         && data.ownerId is string
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
