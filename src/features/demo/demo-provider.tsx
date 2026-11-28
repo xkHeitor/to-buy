@@ -32,7 +32,7 @@ import { useAuthUser } from "@/features/auth/components/auth-gate";
 export type DemoItem = { id: string; name: string; emoji: string; quantity: number; checked: boolean };
 export type DemoCategory = { id: string; name: string; emoji: string; items: DemoItem[] };
 export type DemoMember = { id: string; name: string; email: string; role: "owner" | "editor" | "viewer" };
-export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined"; token?: string };
+export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined" | "expired"; token?: string; direction?: "sent" | "received" };
 export type DemoList = { id: string; name: string; emoji: string; color: string; categories: DemoCategory[]; members?: DemoMember[]; updatedAt: string };
 
 type DemoContextValue = {
