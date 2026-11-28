@@ -1,15 +1,32 @@
 "use client";
 
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { clientAuth } from "@/data/firebase/client";
+import { clientAuth, clientDb } from "@/data/firebase/client";
 
 const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 const AuthUserContext = createContext<User | null>(null);
 
 export function useAuthUser() {
   return useContext(AuthUserContext);
+}
+
+async function ensureUserProfile(user: User) {
+  const db = clientDb();
+  const profileRef = doc(db, "users", user.uid);
+  const profile = await getDoc(profileRef);
+  const values = {
+    displayName: user.displayName ?? user.email ?? "Pessoa usuária",
+    email: user.email ?? "",
+    photoURL: user.photoURL,
+  };
+  if (profile.exists()) {
+    await setDoc(profileRef, { displayName: values.displayName, photoURL: values.photoURL }, { merge: true });
+  } else {
+    await setDoc(profileRef, { ...values, createdAt: serverTimestamp() });
+  }
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -24,10 +41,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setReady(true);
       return;
     }
-    return onAuthStateChanged(clientAuth(), (currentUser) => {
-      setUser(currentUser);
-      setReady(true);
-      if (!currentUser) router.replace("/");
+    return onAuthStateChanged(clientAuth(), async (currentUser) => {
+      if (!currentUser) {
+        setUser(null);
+        setReady(true);
+        router.replace("/");
+        return;
+      }
+      try {
+        await ensureUserProfile(currentUser);
+        setUser(currentUser);
+      } catch (error) {
+        console.error("Failed to initialize user profile", error);
+        await clientAuth().signOut();
+        router.replace("/");
+      } finally {
+        setReady(true);
+      }
     });
   }, [router]);
 
