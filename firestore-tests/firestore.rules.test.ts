@@ -200,10 +200,11 @@ describe("members", () => {
   it(
     "should allow the owner to change a member role when the target is not the owner",
     async () => {
-    await assertSucceeds(
-      updateDoc(doc(dbOf("owner"), "lists", LIST, "members", "viewer"), { role: "editor" }),
-    );
-  });
+      await assertSucceeds(
+        updateDoc(doc(dbOf("owner"), "lists", LIST, "members", "viewer"), { role: "editor" }),
+      );
+    },
+  );
 
   it("should deny an editor from changing roles when the role cannot manage members", async () => {
     await assertFails(
@@ -224,8 +225,9 @@ describe("members", () => {
   it(
     "should deny an editor from removing a member when the role cannot manage members",
     async () => {
-    await assertFails(deleteDoc(doc(dbOf("editor"), "lists", LIST, "members", "viewer")));
-  });
+      await assertFails(deleteDoc(doc(dbOf("editor"), "lists", LIST, "members", "viewer")));
+    },
+  );
 
   it("should deny the owner from removing themselves when they own the list", async () => {
     await assertFails(deleteDoc(doc(dbOf("owner"), "lists", LIST, "members", "owner")));
@@ -238,8 +240,9 @@ describe("invitations", () => {
   it(
     "should allow the invitee to read the invitation when the verified email matches",
     async () => {
-    await assertSucceeds(getDoc(doc(dbOf("ela", verified), "invitations", "inv1")));
-  });
+      await assertSucceeds(getDoc(doc(dbOf("ela", verified), "invitations", "inv1")));
+    },
+  );
 
   it("should deny reading the invitation when the email is not verified", async () => {
     await assertFails(
@@ -259,16 +262,18 @@ describe("invitations", () => {
   it(
     "should deny the client from accepting an invitation when writes are server-only",
     async () => {
-    await assertFails(
-      updateDoc(doc(dbOf("ela", verified), "invitations", "inv1"), { status: "accepted" }),
-    );
-  });
+      await assertFails(
+        updateDoc(doc(dbOf("ela", verified), "invitations", "inv1"), { status: "accepted" }),
+      );
+    },
+  );
 
   it(
     "should deny the owner from creating invitations on the client when tokens are server-made",
     async () => {
-    await assertFails(setDoc(doc(dbOf("owner"), "invitations", "inv2"), { listId: LIST }));
-  });
+      await assertFails(setDoc(doc(dbOf("owner"), "invitations", "inv2"), { listId: LIST }));
+    },
+  );
 });
 
 describe("users", () => {
