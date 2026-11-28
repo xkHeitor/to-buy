@@ -50,7 +50,7 @@ export async function DELETE(request: Request) {
       user.email ? db.collection("invitations").where("inviteeEmail", "==", user.email.toLowerCase()).get() : Promise.resolve(null),
       db.collection("invitations").where("invitedBy", "==", user.uid).get(),
     ]);
-    await deleteQueryInBatches([...(received?.docs ?? []), ...created.docs]);
+    const invitationRefs = new Map([...(received?.docs ?? []), ...created.docs].map((entry) => [entry.id, entry]));\n    await deleteQueryInBatches([...invitationRefs.values()]);
     await db.collection("users").doc(user.uid).delete();
     await adminAuth().deleteUser(user.uid);
     return NextResponse.json({ ok: true });
