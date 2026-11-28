@@ -64,12 +64,10 @@ export function DemoInvitations() {
       <section className="rounded-3xl border border-border bg-white p-5">
         <h2 className="font-bold">Convites enviados e recebidos</h2>
         {invitations.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum convite por enquanto.</p> : <ul className="mt-3 space-y-3">{invitations.map((invite) => <li key={invite.id} className="rounded-2xl bg-muted p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{invite.email}</span><span className="rounded-full bg-white px-2 py-1 text-xs">{invite.role === "editor" ? "Editor" : "Leitor"} · {invite.status === "pending" ? "Pendente" : invite.status === "accepted" ? "Aceito" : "Recusado"}</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{invite.email}</span><span className="rounded-full bg-white px-2 py-1 text-xs">{invite.role === "editor" ? "Editor" : "Leitor"} · {invite.status === "pending" ? "Pendente" : invite.status === "accepted" ? "Aceito" : invite.status === "expired" ? "Expirado" : "Recusado"}</span></div>
           <p className="mt-1 text-xs text-muted-foreground">{lists.find((list) => list.id === invite.listId)?.name ?? "Lista compartilhada"}</p>
           {invite.status === "pending" && <div className="mt-3 flex flex-wrap gap-2">
-            {invite.token && <button onClick={() => copyInviteLink(invite.id, invite.token)} className="rounded-full bg-white px-3 py-1 text-sm font-bold">Copiar link</button>}
-            <button onClick={() => respond(invite.id, "accept")} className="rounded-full bg-pastel-mint px-3 py-1 text-sm font-bold">Aceitar</button>
-            <button onClick={() => respond(invite.id, "decline")} className="rounded-full bg-white px-3 py-1 text-sm">Recusar</button>
+            {invite.direction === "sent" ? <button onClick={() => copyInviteLink(invite.id, invite.token)} className="rounded-full bg-white px-3 py-1 text-sm font-bold">Copiar link</button> : <><button onClick={() => respond(invite.id, "accept")} className="rounded-full bg-pastel-mint px-3 py-1 text-sm font-bold">Aceitar</button><button onClick={() => respond(invite.id, "decline")} className="rounded-full bg-white px-3 py-1 text-sm">Recusar</button></>}
           </div>}
         </li>)}</ul>}
       </section>
