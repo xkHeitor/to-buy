@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useDemo } from "./demo-provider";
 
 export function DemoInvitations() {
@@ -9,7 +9,7 @@ export function DemoInvitations() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"editor" | "viewer">("editor");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);\n\n  useEffect(() => {\n    if (!listId && lists[0]) setListId(lists[0].id);\n  }, [listId, lists]);
 
   async function invite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
