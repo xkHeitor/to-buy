@@ -25,16 +25,17 @@ pnpm dev                      # http://localhost:3000
 
 ## Scripts
 
-| Comando              | O que faz                                      |
-| -------------------- | ---------------------------------------------- |
-| `pnpm dev`           | Servidor de desenvolvimento                    |
-| `pnpm build`         | Build de produção                              |
-| `pnpm lint`          | ESLint (inclui regras de camadas)              |
-| `pnpm format`        | Prettier                                       |
-| `pnpm typecheck`     | TypeScript sem emitir arquivos                 |
-| `pnpm test:unit`     | Testes unitários (Vitest)                      |
-| `pnpm test:coverage` | Cobertura mínima de 70% em `domain/` e `data/` |
-| `pnpm test:e2e`      | Testes E2E (Playwright)                        |
+| Comando              | O que faz                                              |
+| -------------------- | ------------------------------------------------------ |
+| `pnpm dev`           | Servidor de desenvolvimento                            |
+| `pnpm build`         | Build de produção                                      |
+| `pnpm lint`          | ESLint (inclui regras de camadas)                      |
+| `pnpm format`        | Prettier                                               |
+| `pnpm typecheck`     | TypeScript sem emitir arquivos                         |
+| `pnpm test:unit`     | Testes unitários (Vitest)                              |
+| `pnpm test:coverage` | Cobertura mínima de 70% em `domain/` e `data/`         |
+| `pnpm test:rules`    | Testes das Firestore Rules (emulador, requer Java 21+) |
+| `pnpm test:e2e`      | Testes E2E (Playwright)                                |
 
 ## Arquitetura
 
@@ -56,6 +57,16 @@ Regra de dependência (verificada pelo ESLint):
 - `app` → tudo
 
 Princípios: SOLID, KISS, YAGNI. Funções com até ~30 linhas e arquivos com até ~200 linhas.
+
+## Modelo de segurança (Firestore Rules)
+
+- O cliente lê e escreve listas, categorias e itens direto no Firestore, protegido por papel
+  (`owner` / `editor` / `viewer`). O `viewer` não escreve nada, nem marcar item.
+- **Não** podem ser feitos pelo cliente: apagar lista, criar convite e aceitar convite. Isso passa
+  por Route Handlers com `firebase-admin` (token expirável de uso único, e-mail validado).
+- "Minhas listas" usa uma collection-group query em `members` filtrada por `uid` (por isso o
+  `uid` também é gravado no documento do membro).
+- As regras têm testes de contrato em `firestore-tests/` (`pnpm test:rules`).
 
 ## Convenções
 

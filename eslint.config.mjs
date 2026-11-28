@@ -40,6 +40,10 @@ const eslintConfig = defineConfig([
       "max-lines-per-function": ["warn", { max: 30, skipBlankLines: true, skipComments: true }],
     },
   },
+  {
+    files: ["**/*.test.{ts,tsx}", "e2e/**", "firestore-tests/**"],
+    rules: { "max-lines-per-function": "off", "max-lines": "off" },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

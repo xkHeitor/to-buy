@@ -1,10 +1,147 @@
 rules_version = '2';
 
-// Deny-all until the real rules land in the next stage.
+// Security model (see README):
+// - Clients read/write lists, categories and items directly, guarded by the member role.
+// - Lists can't be deleted and invitations/memberships (except the owner bootstrap) can't be
+//   created from the client: those go through Route Handlers using firebase-admin.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    // ---------- helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function listPath(listId) {
+      return /databases/$(database)/documents/lists/$(listId);
+    }
+
+    function memberPath(listId, uid) {
+      return /databases/$(database)/documents/lists/$(listId)/members/$(uid);
+    }
+
+    function isMember(listId) {
+      return signedIn() && exists(memberPath(listId, request.auth.uid));
+    }
+
+    function roleOf(listId) {
+      return get(memberPath(listId, request.auth.uid)).data.role;
+    }
+
+    function isOwner(listId) {
+      return isMember(listId) && roleOf(listId) == 'owner';
+    }
+
+    function canWrite(listId) {
+      return isMember(listId) && roleOf(listId) in ['owner', 'editor'];
+    }
+
+    function validText(value, maxLength) {
+      return value is string && value.size() >= 1 && value.size() <= maxLength;
+    }
+
+    function validList(data) {
+      return data.keys().hasOnly(['name', 'emoji', 'color', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasAll(['name', 'emoji', 'color', 'ownerId', 'createdAt', 'updatedAt'])
+        && validText(data.name, 60)
+        && validText(data.emoji, 16)
+        && data.color in ['pink', 'mint', 'lavender', 'yellow']
+        && data.ownerId is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validCategory(data) {
+      return data.keys().hasOnly(['name', 'emoji', 'order', 'createdAt'])
+        && data.keys().hasAll(['name', 'emoji', 'order', 'createdAt'])
+        && validText(data.name, 60)
+        && validText(data.emoji, 16)
+        && data.order is int
+        && data.createdAt is timestamp;
+    }
+
+    function validItem(data) {
+      return data.keys().hasOnly(['name', 'emoji', 'categoryId', 'quantity', 'checked', 'createdBy', 'createdAt'])
+        && data.keys().hasAll(['name', 'emoji', 'categoryId', 'quantity', 'checked', 'createdBy', 'createdAt'])
+        && validText(data.name, 60)
+        && validText(data.emoji, 16)
+        && data.categoryId is string
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 999
+        && data.checked is bool
+        && data.createdBy is string
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow delete: if false;
+    }
+
+    // ---------- lists ----------
+    match /lists/{listId} {
+      allow read: if isMember(listId);
+
+      allow create: if signedIn()
+        && validList(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid;
+
+      allow update: if isOwner(listId)
+        && validList(request.resource.data)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      // Deleting a list (and its subcollections) is done server-side by the owner.
+      allow delete: if false;
+
+      match /categories/{categoryId} {
+        allow read: if isMember(listId);
+        allow create, update: if canWrite(listId) && validCategory(request.resource.data);
+        allow delete: if canWrite(listId);
+      }
+
+      match /items/{itemId} {
+        allow read: if isMember(listId);
+        allow create, update: if canWrite(listId) && validItem(request.resource.data);
+        allow delete: if canWrite(listId);
+      }
+
+      match /members/{memberUid} {
+        allow read: if isMember(listId);
+
+        // Owner bootstrap: only in the same batch that creates the list.
+        allow create: if signedIn()
+          && request.auth.uid == memberUid
+          && request.resource.data.keys().hasOnly(['uid', 'role', 'invitedBy', 'joinedAt'])
+          && request.resource.data.uid == memberUid
+          && request.resource.data.role == 'owner'
+          && !exists(listPath(listId))
+          && getAfter(listPath(listId)).data.ownerId == request.auth.uid;
+
+        allow update: if isOwner(listId)
+          && memberUid != get(listPath(listId)).data.ownerId
+          && request.resource.data.role in ['editor', 'viewer']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+
+        allow delete: if isOwner(listId)
+          && memberUid != get(listPath(listId)).data.ownerId;
+      }
+    }
+
+    // "My lists": collection-group query on members filtered by uid.
+    match /{path=**}/members/{memberUid} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------- invitations (writes only via the server) ----------
+    match /invitations/{invitationId} {
+      allow read: if signedIn()
+        && (
+          (request.auth.token.email_verified == true
+            && resource.data.inviteeEmail == request.auth.token.email.lower())
+          || isOwner(resource.data.listId)
+        );
+      allow write: if false;
     }
   }
 }
