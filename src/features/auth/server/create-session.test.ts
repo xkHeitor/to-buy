@@ -69,6 +69,18 @@ describe("createSession", () => {
     await expect(createSession({ auth, users }, "t", now)).rejects.toThrow("recent-login-required");
   });
 
+  it("should reject an authentication timestamp in the future", async () => {
+    const { auth, users } = makeFakes(makeToken({ authTime: nowSeconds + 61 }));
+
+    await expect(createSession({ auth, users }, "t", now)).rejects.toThrow("invalid-auth-time");
+  });
+
+  it("should reject a malformed authentication timestamp", async () => {
+    const { auth, users } = makeFakes(makeToken({ authTime: Number.NaN }));
+
+    await expect(createSession({ auth, users }, "t", now)).rejects.toThrow("invalid-auth-time");
+  });
+
   it("should not store the user when the login is rejected", async () => {
     const { auth, users, upserts } = makeFakes(makeToken({ emailVerified: false }));
 

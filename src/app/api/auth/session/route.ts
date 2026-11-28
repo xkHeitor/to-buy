@@ -26,8 +26,16 @@ export async function POST(request: Request) {
     });
     return response;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "unauthorized";
-    return NextResponse.json({ error: reason }, { status: 401 });
+    if (
+      error instanceof Error &&
+      (error.message === "email-not-verified" || error.message === "recent-login-required" ||
+        error.message === "invalid-auth-time")
+    ) {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+
+    console.error("Failed to create authenticated session", error);
+    return NextResponse.json({ error: "internal-error" }, { status: 500 });
   }
 }
 

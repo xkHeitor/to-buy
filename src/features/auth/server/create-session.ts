@@ -31,7 +31,11 @@ export async function createSession(
 ): Promise<{ cookie: string; maxAgeSeconds: number }> {
   const token = await deps.auth.verifyIdToken(idToken);
   if (!token.email || !token.emailVerified) throw new Error("email-not-verified");
-  if (Math.floor(now.getTime() / 1000) - token.authTime > RECENT_LOGIN_WINDOW_SECONDS) {
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  if (!Number.isFinite(token.authTime) || token.authTime < 0 || token.authTime > nowSeconds + 60) {
+    throw new Error("invalid-auth-time");
+  }
+  if (nowSeconds - token.authTime > RECENT_LOGIN_WINDOW_SECONDS) {
     throw new Error("recent-login-required");
   }
 
