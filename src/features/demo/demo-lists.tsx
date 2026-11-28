@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useDemo } from "./demo-provider";
 
 const colors = [{ id: "mint", label: "Menta", className: "bg-pastel-mint" }, { id: "pink", label: "Rosa", className: "bg-pastel-pink" }, { id: "lavender", label: "Lavanda", className: "bg-pastel-lavender" }, { id: "yellow", label: "Amarelo", className: "bg-pastel-yellow" }];
@@ -12,7 +12,7 @@ export function DemoLists() {
   const [emoji, setEmoji] = useState("🛒");
   const [color, setColor] = useState("mint");
   const [creating, setCreating] = useState(false);
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim()) return;
     createList(name.trim(), emoji, color);
