@@ -36,7 +36,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ invit
 
     const batch = db.batch();
     if (parsed.data.action === "accept") {
-      const memberRef = db.collection("lists").doc(data.listId).collection("members").doc(user.uid);
+      const listRef = db.collection("lists").doc(data.listId);
+      if (!(await listRef.get()).exists) {
+        return NextResponse.json({ error: "list-not-found" }, { status: 410 });
+      }
+      const memberRef = listRef.collection("members").doc(user.uid);
       const existingMember = await memberRef.get();
       if (!existingMember.exists) {
         batch.set(memberRef, {
