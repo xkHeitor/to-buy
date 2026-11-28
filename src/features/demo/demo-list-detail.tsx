@@ -62,7 +62,7 @@ export function DemoListDetail() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="break-words text-2xl font-extrabold sm:text-3xl">{currentList.name}</h1>
-              {isOwner && <button onClick={() => { setRenameValue(currentList.name); setActionError(null); setDialogAction({ type: "rename-list" }); }} aria-label="Renomear lista" className="text-xs text-muted-foreground underline">Renomear</button>}
+              {isOwner && <button onClick={() => { setRenameValue(currentList.name); setActionError(null); setDialogAction({ type: "rename-list" }); }} aria-label="Renomear lista" className="min-h-10 shrink-0 rounded-full px-3 text-xs text-muted-foreground underline">Renomear</button>}
             </div>
             <p className="text-sm text-muted-foreground">{checked} de {allItems.length} itens concluídos</p>
           </div>
@@ -71,16 +71,16 @@ export function DemoListDetail() {
       </div>
 
       {isOwner && (
-        <section className="rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card)">
+        <section className="min-w-0 rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card) sm:p-5">
           <h2 className="mb-3 font-extrabold">Pessoas nesta lista 👥</h2>
           <ul className="space-y-2">
             {(currentList.members ?? []).map((member) => (
-              <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted p-3">
+              <li key={member.id} className="flex min-w-0 flex-col gap-3 rounded-xl bg-muted p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div><p className="font-semibold">{member.name}</p><p className="text-xs text-muted-foreground">{member.email}</p></div>
                 {member.role === "owner" ? <span className="rounded-full bg-pastel-yellow px-3 py-1 text-xs font-bold">Dono</span> : (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <select aria-label={`Permissão de ${member.name}`} value={member.role} onChange={(event) => void updateMemberRole(currentList.id, member.id, event.target.value as "editor" | "viewer")} className="rounded-full border border-border bg-white px-2 py-1 text-xs"><option value="editor">Editor</option><option value="viewer">Leitor</option></select>
-                    <button onClick={() => { setActionError(null); setDialogAction({ type: "remove-member", memberId: member.id, label: member.name }); }} className="text-xs text-red-700 underline">Remover</button>
+                    <button onClick={() => { setActionError(null); setDialogAction({ type: "remove-member", memberId: member.id, label: member.name }); }} className="min-h-10 rounded-full px-3 text-xs font-semibold text-red-700 underline">Remover</button>
                   </div>
                 )}
               </li>
@@ -92,7 +92,7 @@ export function DemoListDetail() {
 
       {currentList.categories.map((category) => (
         <section key={category.id} className="rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card)">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold">{category.emoji} {category.name}</h2>{canWrite && <button onClick={() => { setActionError(null); setDialogAction({ type: "delete-category", categoryId: category.id, label: category.name }); }} aria-label={`Excluir categoria ${category.name}`} className="text-xs text-muted-foreground underline">Excluir</button>}</div>
+          <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-lg font-extrabold">{category.emoji} {category.name}</h2>{canWrite && <button onClick={() => { setActionError(null); setDialogAction({ type: "delete-category", categoryId: category.id, label: category.name }); }} aria-label={`Excluir categoria ${category.name}`} className="text-xs text-muted-foreground underline">Excluir</button>}</div>
           {category.items.length === 0 && <p className="pb-3 text-sm text-muted-foreground">Nenhum item por aqui ainda.</p>}
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
@@ -105,20 +105,20 @@ export function DemoListDetail() {
             ))}
           </ul>
           {canWrite && (
-            <form onSubmit={(event) => addItem(event, category.id)} className="mt-3 flex flex-wrap gap-2 sm:flex-nowrap">
+            <form onSubmit={(event) => addItem(event, category.id)} className="mt-3 flex flex-wrap gap-2">
               <EmojiPicker label={`Emoji do item em ${category.name}`} value={itemEmoji[category.id] ?? "🛍️"} onChange={(emoji) => setItemEmoji((state) => ({ ...state, [category.id]: emoji }))} />
               <input aria-label={`Novo item em ${category.name}`} placeholder="Adicionar item..." value={newItem[category.id] ?? ""} onChange={(event) => setNewItem((state) => ({ ...state, [category.id]: event.target.value }))} className="min-w-0 flex-1 rounded-xl border border-border px-3 py-2" />
               <input aria-label={`Quantidade em ${category.name}`} type="number" min="1" max="999" value={quantity[category.id] ?? "1"} onChange={(event) => setQuantity((state) => ({ ...state, [category.id]: event.target.value }))} className="min-h-11 w-16 rounded-xl border border-border px-2" />
-              <button className="rounded-xl bg-primary px-3 font-bold">+</button>
+              <button className="min-h-11 rounded-xl bg-primary px-4 font-bold">+</button>
             </form>
           )}
         </section>
       ))}
 
       {canWrite && (
-        <form onSubmit={addCategory} className="rounded-3xl border border-dashed border-border bg-white/70 p-4">
+        <form onSubmit={addCategory} className="rounded-3xl border border-dashed border-border bg-white/70 p-4 sm:p-5">
           <h2 className="mb-3 font-bold">＋ Nova categoria</h2>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <EmojiPicker label="Emoji da categoria" value={categoryEmoji} onChange={setCategoryEmoji} />
             <input aria-label="Nome da categoria" placeholder="Ex.: Padaria" value={categoryName} onChange={(event) => setCategoryName(event.target.value)} className="min-w-0 flex-1 rounded-xl border border-border p-2" />
             <button className="rounded-xl bg-primary px-4 font-bold">Adicionar</button>
