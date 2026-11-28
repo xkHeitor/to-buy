@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useDemo } from "./demo-provider";
 import { useAuthUser } from "@/features/auth/components/auth-gate";
 import { EmojiPicker } from "@/shared/ui/emoji-picker";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 const colors = [
   { id: "mint", label: "Menta", className: "bg-pastel-mint" },
@@ -31,6 +32,8 @@ export function DemoLists() {
   const [color, setColor] = useState("mint");
   const [creating, setCreating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,11 +56,11 @@ export function DemoLists() {
   }
 
   return (
-    <main className="flex flex-col gap-6">
+    <main className="flex min-w-0 flex-col gap-5 sm:gap-6">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">Tudo organizado, sem papelzinho 💛</p>
-          <h1 className="text-3xl font-extrabold">Minhas listas</h1>
+          <h1 className="text-2xl font-extrabold sm:text-3xl">Minhas listas</h1>
         </div>
         <button
           type="button"
@@ -65,7 +68,7 @@ export function DemoLists() {
             setError(null);
             setCreating((current) => !current);
           }}
-          className="rounded-full bg-primary px-4 py-3 font-bold shadow-(--shadow-card)"
+          className="min-h-11 shrink-0 rounded-full bg-primary px-4 py-3 text-sm font-bold shadow-(--shadow-card) sm:text-base"
         >
           + Nova lista
         </button>
@@ -139,7 +142,7 @@ export function DemoLists() {
       )}
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="h-40 animate-pulse rounded-3xl bg-muted" />
           <div className="h-40 animate-pulse rounded-3xl bg-muted" />
         </div>
@@ -180,16 +183,8 @@ export function DemoLists() {
                   {list.members?.some((member) => member.id === currentUid && member.role === "owner") && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        if (!confirm(`Excluir a lista “${list.name}”?`)) return;
-                        setError(null);
-                        try {
-                          await deleteList(list.id);
-                        } catch {
-                          setError("Não foi possível excluir a lista. Verifique a configuração do Firebase Admin.");
-                        }
-                      }}
-                      className="text-xs text-foreground/60 underline"
+                      onClick={() => setDeleteTarget({ id: list.id, name: list.name })}
+                      className="min-h-10 rounded-full bg-white/70 px-4 text-sm font-bold text-red-700 transition hover:bg-white"
                     >
                       Excluir lista
                     </button>
@@ -200,6 +195,30 @@ export function DemoLists() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Excluir esta lista?"
+        description={deleteTarget ? `A lista “${deleteTarget.name}” e seus itens, categorias e convites associados serão removidos. Essa ação não pode ser desfeita.` : ""}
+        confirmLabel="Excluir lista"
+        destructive
+        pending={deleting}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget || deleting) return;
+          setDeleting(true);
+          setError(null);
+          try {
+            await deleteList(deleteTarget.id);
+            setDeleteTarget(null);
+          } catch {
+            setError("Não foi possível excluir a lista. Verifique sua conexão e as permissões do Firebase Admin.");
+            setDeleteTarget(null);
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      />
 
       {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
         <p className="text-center text-xs text-muted-foreground">
