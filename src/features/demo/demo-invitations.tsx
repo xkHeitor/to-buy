@@ -9,7 +9,11 @@ export function DemoInvitations() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"editor" | "viewer">("editor");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);\n\n  useEffect(() => {\n    if (!listId && lists[0]) setListId(lists[0].id);\n  }, [listId, lists]);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!listId && lists[0]) setListId(lists[0].id);
+  }, [listId, lists]);
 
   async function invite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
