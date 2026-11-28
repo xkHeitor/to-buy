@@ -38,7 +38,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (demoMode) {
       const hasDemoCookie = document.cookie.split("; ").some((cookie) => cookie === "session=local-demo");
       if (!hasDemoCookie) router.replace("/");
-      setReady(true);
+      queueMicrotask(() => setReady(true));
       return;
     }
     return onAuthStateChanged(clientAuth(), async (currentUser) => {
