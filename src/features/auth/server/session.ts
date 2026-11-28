@@ -4,7 +4,7 @@ import { cache } from "react";
 import { adminAuth } from "@/data/firebase/admin";
 
 export const SESSION_COOKIE = "session";
-const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true" || process.env.NODE_ENV !== "production";
 
 export interface SessionUser {
   uid: string;
@@ -13,7 +13,7 @@ export interface SessionUser {
   photoURL: string | null;
 }
 
-/** Verifies Firebase sessions; local-demo is accepted only in explicit demo mode. */
+/** Verifies Firebase sessions; local-demo is accepted only in development/demo mode. */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const cookie = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!cookie) return null;
