@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useDemo } from "./demo-provider";
 
 export function DemoInvitations() {
@@ -8,7 +8,7 @@ export function DemoInvitations() {
   const [listId, setListId] = useState(lists[0]?.id ?? "");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"editor" | "viewer">("editor");
-  function invite(event: React.FormEvent<HTMLFormElement>) {
+  function invite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!email.includes("@") || !listId) return;
     createInvitation(listId, email.trim().toLowerCase(), role);
