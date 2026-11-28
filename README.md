@@ -23,6 +23,15 @@ cp .env.example .env.local   # preencha com as chaves do Firebase
 pnpm dev                      # http://localhost:3000
 ```
 
+### Configurando o Firebase (plano gratuito Spark)
+
+1. Crie um projeto no [Firebase Console](https://console.firebase.google.com) e um app Web.
+2. **Authentication → Sign-in method**: ative o provedor **Google** e, em _Settings → Authorized
+   domains_, adicione o domínio do Vercel.
+3. **Firestore Database**: crie o banco e publique as regras: `firebase deploy --only firestore:rules`.
+4. Copie as chaves do app Web para `NEXT_PUBLIC_FIREBASE_*` e crie uma **service account**
+   (_Project settings → Service accounts_) para `FIREBASE_ADMIN_*` no `.env.local` e no Vercel.
+
 ## Scripts
 
 | Comando              | O que faz                                              |
