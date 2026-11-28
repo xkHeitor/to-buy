@@ -21,5 +21,5 @@ export function LogoutButton() {
     router.replace("/");
     router.refresh();
   }
-  return <button type="button" onClick={handleLogout} className="text-sm text-muted-foreground underline">Sair</button>;
+  return <button type="button" onClick={handleLogout} className="min-h-10 rounded-full px-3 text-sm font-semibold text-muted-foreground underline">Sair</button>;
 }
