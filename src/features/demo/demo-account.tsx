@@ -32,6 +32,7 @@ export function DemoAccount() {
         if (!response.ok) throw new Error("account-delete-failed");
         await signOut(clientAuth());
       }
+      setConfirmOpen(false);
       router.replace("/");
       router.refresh();
     } catch {
@@ -68,7 +69,9 @@ export function DemoAccount() {
         pending={deleting}
         onClose={() => setConfirmOpen(false)}
         onConfirm={deleteAccount}
-      />
+      >
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      </ConfirmDialog>
     </main>
   );
 }
