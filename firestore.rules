@@ -20,6 +20,12 @@ service cloud.firestore {
       return /databases/$(database)/documents/lists/$(listId)/members/$(uid);
     }
 
+    function validOwnerMembershipAfterCreate(listId) {
+      return existsAfter(memberPath(listId, request.auth.uid))
+        && getAfter(memberPath(listId, request.auth.uid)).data.uid == request.auth.uid
+        && getAfter(memberPath(listId, request.auth.uid)).data.role == 'owner';
+    }
+
     function isMember(listId) {
       return signedIn() && exists(memberPath(listId, request.auth.uid));
     }
@@ -74,7 +80,24 @@ service cloud.firestore {
 
     // ---------- users ----------
     match /users/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      function validProfile(data) {
+        return data.keys().hasOnly(['displayName', 'email', 'photoURL', 'createdAt'])
+          && data.keys().hasAll(['displayName', 'email', 'photoURL', 'createdAt'])
+          && validText(data.displayName, 100)
+          && data.email == request.auth.token.email
+          && (data.photoURL == null || data.photoURL is string)
+          && data.createdAt is timestamp;
+      }
+
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && validProfile(request.resource.data);
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && validProfile(request.resource.data)
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if false;
     }
 
@@ -84,7 +107,8 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && validList(request.resource.data)
-        && request.resource.data.ownerId == request.auth.uid;
+        && request.resource.data.ownerId == request.auth.uid
+        && validOwnerMembershipAfterCreate(listId);
 
       allow update: if isOwner(listId)
         && validList(request.resource.data)
@@ -96,13 +120,20 @@ service cloud.firestore {
 
       match /categories/{categoryId} {
         allow read: if isMember(listId);
-        allow create, update: if canWrite(listId) && validCategory(request.resource.data);
+        allow create: if canWrite(listId) && validCategory(request.resource.data);
+        allow update: if canWrite(listId)
+          && validCategory(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if canWrite(listId);
       }
 
       match /items/{itemId} {
         allow read: if isMember(listId);
-        allow create, update: if canWrite(listId) && validItem(request.resource.data);
+        allow create: if canWrite(listId) && validItem(request.resource.data);
+        allow update: if canWrite(listId)
+          && validItem(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy
+          && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if canWrite(listId);
       }
 
