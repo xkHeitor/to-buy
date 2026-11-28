@@ -169,6 +169,44 @@ describe("lists", () => {
     await assertSucceeds(batch.commit());
   });
 
+  it("should allow every color supported by the list creator", async () => {
+    const colors = [
+      "mint", "pink", "lavender", "yellow", "peach", "coral",
+      "blue", "sky", "green", "teal", "lilac", "gray",
+    ];
+
+    for (const color of colors) {
+      const uid = `owner-${color}`;
+      const db = dbOf(uid);
+      const batch = writeBatch(db);
+      batch.set(doc(db, "lists", `list-${color}`), {
+        ...listData,
+        color,
+        ownerId: uid,
+      });
+      batch.set(
+        doc(db, "lists", `list-${color}`, "members", uid),
+        member(uid, "owner"),
+      );
+      await assertSucceeds(batch.commit());
+    }
+  });
+
+  it("should deny creating a list with an unsupported color", async () => {
+    const db = dbOf("newowner");
+    const batch = writeBatch(db);
+    batch.set(doc(db, "lists", "invalid-color"), {
+      ...listData,
+      color: "ultraviolet",
+      ownerId: "newowner",
+    });
+    batch.set(
+      doc(db, "lists", "invalid-color", "members", "newowner"),
+      member("newowner", "owner"),
+    );
+    await assertFails(batch.commit());
+  });
+
   it("should deny creating a list without its owner membership", async () => {
     await assertFails(
       setDoc(doc(dbOf("newowner"), "lists", "l2"), { ...listData, ownerId: "newowner" }),
