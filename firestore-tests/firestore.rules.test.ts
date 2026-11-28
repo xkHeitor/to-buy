@@ -197,7 +197,9 @@ describe("lists", () => {
 });
 
 describe("members", () => {
-  it("should allow the owner to change a member role when the target is not the owner", async () => {
+  it(
+    "should allow the owner to change a member role when the target is not the owner",
+    async () => {
     await assertSucceeds(
       updateDoc(doc(dbOf("owner"), "lists", LIST, "members", "viewer"), { role: "editor" }),
     );
@@ -219,7 +221,9 @@ describe("members", () => {
     await assertSucceeds(deleteDoc(doc(dbOf("owner"), "lists", LIST, "members", "viewer")));
   });
 
-  it("should deny an editor from removing a member when the role cannot manage members", async () => {
+  it(
+    "should deny an editor from removing a member when the role cannot manage members",
+    async () => {
     await assertFails(deleteDoc(doc(dbOf("editor"), "lists", LIST, "members", "viewer")));
   });
 
@@ -231,7 +235,9 @@ describe("members", () => {
 describe("invitations", () => {
   const verified = { email: "Ela@Example.com", email_verified: true };
 
-  it("should allow the invitee to read the invitation when the verified email matches", async () => {
+  it(
+    "should allow the invitee to read the invitation when the verified email matches",
+    async () => {
     await assertSucceeds(getDoc(doc(dbOf("ela", verified), "invitations", "inv1")));
   });
 
@@ -250,13 +256,17 @@ describe("invitations", () => {
     await assertSucceeds(getDoc(doc(dbOf("owner"), "invitations", "inv1")));
   });
 
-  it("should deny the client from accepting an invitation when writes are server-only", async () => {
+  it(
+    "should deny the client from accepting an invitation when writes are server-only",
+    async () => {
     await assertFails(
       updateDoc(doc(dbOf("ela", verified), "invitations", "inv1"), { status: "accepted" }),
     );
   });
 
-  it("should deny the owner from creating invitations on the client when tokens are server-made", async () => {
+  it(
+    "should deny the owner from creating invitations on the client when tokens are server-made",
+    async () => {
     await assertFails(setDoc(doc(dbOf("owner"), "invitations", "inv2"), { listId: LIST }));
   });
 });
