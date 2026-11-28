@@ -26,11 +26,13 @@ export async function POST(request: Request) {
     });
     return response;
   } catch (error) {
-    if (
+    const isExpectedAuthError =
       error instanceof Error &&
-      (error.message === "email-not-verified" || error.message === "recent-login-required" ||
-        error.message === "invalid-auth-time")
-    ) {
+      ["email-not-verified", "recent-login-required", "invalid-auth-time"].includes(
+        error.message,
+      );
+
+    if (isExpectedAuthError) {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     }
 
