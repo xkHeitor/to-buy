@@ -13,7 +13,8 @@ import {
   updateDoc,
   where,
   writeBatch,
-  type DocumentData,\n  orderBy,
+  type DocumentData,
+  orderBy,
   type Unsubscribe,
 } from "firebase/firestore";
 import {
@@ -33,7 +34,6 @@ export type DemoCategory = { id: string; name: string; emoji: string; items: Dem
 export type DemoMember = { id: string; name: string; email: string; role: "owner" | "editor" | "viewer" };
 export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined"; token?: string };
 export type DemoList = { id: string; name: string; emoji: string; color: string; categories: DemoCategory[]; members?: DemoMember[]; updatedAt: string };
-type InvitationInput = Omit<DemoInvitation, "id" | "status">;
 
 type DemoContextValue = {
   lists: DemoList[];
