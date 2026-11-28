@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("should create a list, category and item and mark it as purchased", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Experimentar agora" }).click();
+  await page.getByRole("button", { name: "Experimentar demonstração" }).click();
   await expect(page).toHaveURL(/\/lists$/);
 
   await page.getByRole("button", { name: /Nova lista/ }).click();
