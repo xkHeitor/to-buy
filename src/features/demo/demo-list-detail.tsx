@@ -23,17 +23,18 @@ export function DemoListDetail() {
     return <main className="py-10 text-center"><p className="text-4xl">🧭</p><h1 className="mt-3 text-2xl font-bold">Lista não encontrada</h1><Link href="/lists" className="mt-3 inline-block underline">Voltar às listas</Link></main>;
   }
 
+  const currentList = list;
   const currentUid = authUser?.uid ?? "local-demo-user";
-  const currentRole = list.members?.find((member) => member.id === currentUid)?.role;
+  const currentRole = currentList.members?.find((member) => member.id === currentUid)?.role;
   const canWrite = currentRole === "owner" || currentRole === "editor";
   const isOwner = currentRole === "owner";
-  const allItems = list.categories.flatMap((category) => category.items);
+  const allItems = currentList.categories.flatMap((category) => category.items);
   const checked = allItems.filter((item) => item.checked).length;
 
   function addCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!categoryName.trim()) return;
-    void createCategory(list.id, categoryName.trim(), categoryEmoji);
+    void createCategory(currentList.id, categoryName.trim(), categoryEmoji);
     setCategoryName("");
     setCategoryEmoji("✨");
   }
@@ -42,7 +43,7 @@ export function DemoListDetail() {
     event.preventDefault();
     const name = newItem[categoryId]?.trim();
     if (!name) return;
-    void createItem(list.id, categoryId, name, itemEmoji[categoryId] || "🛍️", Math.max(1, Number(quantity[categoryId] || 1)));
+    void createItem(currentList.id, categoryId, name, itemEmoji[categoryId] || "🛍️", Math.max(1, Number(quantity[categoryId] || 1)));
     setNewItem((state) => ({ ...state, [categoryId]: "" }));
     setQuantity((state) => ({ ...state, [categoryId]: "1" }));
   }
@@ -52,11 +53,11 @@ export function DemoListDetail() {
       <div>
         <Link href="/lists" className="text-sm text-muted-foreground hover:underline">← Minhas listas</Link>
         <div className="mt-3 flex items-center gap-3">
-          <span className="text-5xl">{list.emoji}</span>
+          <span className="text-5xl">{currentList.emoji}</span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-3xl font-extrabold">{list.name}</h1>
-              {isOwner && <button onClick={() => { const next = prompt("Novo nome da lista", list.name); if (next?.trim()) void updateList(list.id, next.trim()); }} aria-label="Renomear lista" className="text-xs text-muted-foreground underline">Renomear</button>}
+              <h1 className="text-3xl font-extrabold">{currentList.name}</h1>
+              {isOwner && <button onClick={() => { const next = prompt("Novo nome da lista", currentList.name); if (next?.trim()) void updateList(currentList.id, next.trim()); }} aria-label="Renomear lista" className="text-xs text-muted-foreground underline">Renomear</button>}
             </div>
             <p className="text-sm text-muted-foreground">{checked} de {allItems.length} itens concluídos</p>
           </div>
@@ -68,13 +69,13 @@ export function DemoListDetail() {
         <section className="rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card)">
           <h2 className="mb-3 font-extrabold">Pessoas nesta lista 👥</h2>
           <ul className="space-y-2">
-            {(list.members ?? []).map((member) => (
+            {(currentList.members ?? []).map((member) => (
               <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted p-3">
                 <div><p className="font-semibold">{member.name}</p><p className="text-xs text-muted-foreground">{member.email}</p></div>
                 {member.role === "owner" ? <span className="rounded-full bg-pastel-yellow px-3 py-1 text-xs font-bold">Dono</span> : (
                   <div className="flex items-center gap-2">
-                    <select aria-label={`Permissão de ${member.name}`} value={member.role} onChange={(event) => void updateMemberRole(list.id, member.id, event.target.value as "editor" | "viewer")} className="rounded-full border border-border bg-white px-2 py-1 text-xs"><option value="editor">Editor</option><option value="viewer">Leitor</option></select>
-                    <button onClick={() => { if (confirm(`Remover ${member.name} da lista?`)) void removeMember(list.id, member.id); }} className="text-xs text-red-700 underline">Remover</button>
+                    <select aria-label={`Permissão de ${member.name}`} value={member.role} onChange={(event) => void updateMemberRole(currentList.id, member.id, event.target.value as "editor" | "viewer")} className="rounded-full border border-border bg-white px-2 py-1 text-xs"><option value="editor">Editor</option><option value="viewer">Leitor</option></select>
+                    <button onClick={() => { if (confirm(`Remover ${member.name} da lista?`)) void removeMember(currentList.id, member.id); }} className="text-xs text-red-700 underline">Remover</button>
                   </div>
                 )}
               </li>
@@ -84,17 +85,17 @@ export function DemoListDetail() {
         </section>
       )}
 
-      {list.categories.map((category) => (
+      {currentList.categories.map((category) => (
         <section key={category.id} className="rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card)">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold">{category.emoji} {category.name}</h2>{canWrite && <button onClick={() => { if (confirm("Excluir esta categoria e seus itens?")) void deleteCategory(list.id, category.id); }} aria-label={`Excluir categoria ${category.name}`} className="text-xs text-muted-foreground underline">Excluir</button>}</div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold">{category.emoji} {category.name}</h2>{canWrite && <button onClick={() => { if (confirm("Excluir esta categoria e seus itens?")) void deleteCategory(currentList.id, category.id); }} aria-label={`Excluir categoria ${category.name}`} className="text-xs text-muted-foreground underline">Excluir</button>}</div>
           {category.items.length === 0 && <p className="pb-3 text-sm text-muted-foreground">Nenhum item por aqui ainda.</p>}
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
               <li key={item.id} className="flex items-center gap-3 py-3">
-                <input type="checkbox" checked={item.checked} disabled={!canWrite} onChange={() => void toggleItem(list.id, category.id, item.id)} aria-label={`Marcar ${item.name} como comprado`} className="size-5 accent-purple-500 disabled:opacity-50" />
+                <input type="checkbox" checked={item.checked} disabled={!canWrite} onChange={() => void toggleItem(currentList.id, category.id, item.id)} aria-label={`Marcar ${item.name} como comprado`} className="size-5 accent-purple-500 disabled:opacity-50" />
                 <span className={`text-xl ${item.checked ? "opacity-50" : ""}`}>{item.emoji}</span>
                 <span className={`min-w-0 flex-1 ${item.checked ? "text-muted-foreground line-through" : "font-semibold"}`}>{item.name}<span className="ml-2 text-xs text-muted-foreground">× {item.quantity}</span></span>
-                {canWrite && <button onClick={() => void deleteItem(list.id, category.id, item.id)} aria-label={`Excluir ${item.name}`} className="px-2 text-muted-foreground">×</button>}
+                {canWrite && <button onClick={() => void deleteItem(currentList.id, category.id, item.id)} aria-label={`Excluir ${item.name}`} className="px-2 text-muted-foreground">×</button>}
               </li>
             ))}
           </ul>
