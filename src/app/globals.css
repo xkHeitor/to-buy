@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "@fontsource-variable/nunito";
+
+:root {
+  --background: #fffaf5;
+  --foreground: #3d3350;
+  --card: #ffffff;
+  --muted: #f5eefb;
+  --muted-foreground: #7a6f8c;
+  --border: #eadff5;
+  --primary: #c9a7f5;
+  --primary-foreground: #3d3350;
+
+  /* pastel palette */
+  --pastel-pink: #ffd6e0;
+  --pastel-mint: #c8f1dd;
+  --pastel-lavender: #e3d4fa;
+  --pastel-yellow: #fff3c4;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-pastel-pink: var(--pastel-pink);
+  --color-pastel-mint: var(--pastel-mint);
+  --color-pastel-lavender: var(--pastel-lavender);
+  --color-pastel-yellow: var(--pastel-yellow);
+  --font-sans: "Nunito Variable", ui-rounded, system-ui, sans-serif;
+  --radius-card: 1.25rem;
+  --shadow-card: 0 4px 16px rgb(61 51 80 / 0.06);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
