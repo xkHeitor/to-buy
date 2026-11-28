@@ -32,6 +32,31 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
+  it("requires the exact confirmation phrase before allowing deletion", () => {
+    const onConfirm = vi.fn();
+    render(
+      <ConfirmDialog
+        open
+        title="Excluir lista?"
+        description="Essa ação não pode ser desfeita."
+        confirmLabel="Excluir"
+        destructive
+        confirmationPhrase="Mercado da semana"
+        onConfirm={onConfirm}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const confirm = screen.getByRole("button", { name: "Excluir" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mercado" } });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mercado da semana" } });
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
   it("does not allow closing while an action is pending", () => {
     const onClose = vi.fn();
     render(
