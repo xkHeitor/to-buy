@@ -25,7 +25,7 @@ export function EmojiPicker({ value, onChange, label = "Escolher emoji" }: Emoji
         {value}
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-2 w-[min( min(20rem, calc(100vw - 2rem)), 20rem)] rounded-2xl border border-border bg-white p-3 shadow-xl">
+        <div className="absolute left-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-white p-3 shadow-xl">
           <div className="mb-2 flex items-center justify-between"><p className="text-sm font-bold">{label}</p><button type="button" onClick={() => setOpen(false)} aria-label="Fechar seletor de emoji" className="rounded-full px-2 text-lg text-muted-foreground hover:bg-muted">×</button></div>
           <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar emoji..." aria-label="Buscar emoji" className="mb-3 w-full rounded-xl border border-border px-3 py-2 text-sm outline-none focus:border-primary" />
           <div className="max-h-64 space-y-3 overflow-y-auto">
