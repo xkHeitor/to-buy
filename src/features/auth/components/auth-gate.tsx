@@ -1,7 +1,7 @@
 "use client";
 
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { clientAuth, clientDb } from "@/data/firebase/client";
@@ -53,7 +53,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setUser(currentUser);
       } catch (error) {
         console.error("Failed to initialize user profile", error);
-        await clientAuth().signOut();
+        await signOut(clientAuth());
         router.replace("/");
       } finally {
         setReady(true);
