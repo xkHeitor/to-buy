@@ -143,9 +143,11 @@ service cloud.firestore {
         // Owner bootstrap: only in the same batch that creates the list.
         allow create: if signedIn()
           && request.auth.uid == memberUid
-          && request.resource.data.keys().hasOnly(['uid', 'role', 'invitedBy', 'joinedAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'role', 'invitedBy', 'joinedAt', 'displayName', 'email'])
           && request.resource.data.uid == memberUid
           && request.resource.data.role == 'owner'
+          && (!('displayName' in request.resource.data) || validText(request.resource.data.displayName, 100))
+          && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email)
           && !exists(listPath(listId))
           && getAfter(listPath(listId)).data.ownerId == request.auth.uid;
 
