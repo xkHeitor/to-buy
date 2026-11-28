@@ -21,10 +21,9 @@ service cloud.firestore {
     }
 
     function validOwnerMembershipAfterCreate(listId) {
-      let membership = getAfter(memberPath(listId, request.auth.uid)).data;
       return existsAfter(memberPath(listId, request.auth.uid))
-        && membership.uid == request.auth.uid
-        && membership.role == 'owner';
+        && getAfter(memberPath(listId, request.auth.uid)).data.uid == request.auth.uid
+        && getAfter(memberPath(listId, request.auth.uid)).data.role == 'owner';
     }
 
     function isMember(listId) {
