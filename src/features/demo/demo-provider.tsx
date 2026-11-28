@@ -61,11 +61,11 @@ const makeId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString
 const owner = { id: "local-demo-user", name: "Você", email: "demo@to-buy.local", role: "owner" as const };
 type LocalState = { lists: DemoList[]; invitations: DemoInvitation[] };
 const seed: LocalState = { invitations: [], lists: [
-  { id: "mercado", name: "Mercado da semana", emoji: "🛒", color: "mint", updatedAt: new Date().toISOString(), members: [owner], categories: [
+  { id: "mercado", name: "Mercado da semana", emoji: "🛒", color: "mint", updatedAt: "2026-01-01T00:00:00.000Z", members: [owner], categories: [
     { id: "hortifruti", name: "Hortifruti", emoji: "🥑", items: [{ id: "i1", name: "Abacate", emoji: "🥑", quantity: 2, checked: false }, { id: "i2", name: "Banana", emoji: "🍌", quantity: 6, checked: true }] },
     { id: "limpeza", name: "Limpeza", emoji: "🧼", items: [{ id: "i3", name: "Detergente", emoji: "🧴", quantity: 1, checked: false }] },
   ] },
-  { id: "casa", name: "Coisinhas para casa", emoji: "🏡", color: "lavender", updatedAt: new Date().toISOString(), members: [owner], categories: [
+  { id: "casa", name: "Coisinhas para casa", emoji: "🏡", color: "lavender", updatedAt: "2026-01-01T00:00:00.000Z", members: [owner], categories: [
     { id: "geral", name: "Geral", emoji: "✨", items: [{ id: "i4", name: "Lâmpada LED", emoji: "💡", quantity: 2, checked: false }] },
   ] },
 ] };
