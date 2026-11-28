@@ -61,9 +61,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
     });
   }, [router]);
 
-  if (!ready || (!demoMode && !user)) {
-    return <div className="grid min-h-56 place-items-center"><div className="flex items-center gap-3 text-sm text-muted-foreground"><span className="size-5 animate-spin rounded-full border-2 border-primary border-r-transparent" />Carregando seu espaço...</div></div>;
-  }
+  const canShowChildren = ready && (demoMode || Boolean(user));
 
-  return <AuthUserContext.Provider value={user}>{children}</AuthUserContext.Provider>;
+  return (
+    <AuthUserContext.Provider value={user}>
+      <div hidden={!canShowChildren} aria-hidden={!canShowChildren}>
+        {children}
+      </div>
+      {!canShowChildren && (
+        <div role="status" className="grid min-h-56 place-items-center">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <span className="size-5 animate-spin rounded-full border-2 border-primary border-r-transparent" />
+            Carregando seu espaço...
+          </div>
+        </div>
+      )}
+    </AuthUserContext.Provider>
+  );
 }
