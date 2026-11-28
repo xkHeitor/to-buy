@@ -6,11 +6,13 @@ import { useEffect, type ReactNode } from "react";
 import { clientAuth } from "@/data/firebase/client";
 import { endSession } from "./logout-button";
 
-/** Firestore rules need the client signed in too: if the client lost its login, start over. */
+const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE !== "false";
+
+/** Firebase client auth is required for Firestore rules; local mode intentionally skips it. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const router = useRouter();
-
   useEffect(() => {
+    if (demoMode) return;
     return onAuthStateChanged(clientAuth(), async (user) => {
       if (user) return;
       await endSession();
@@ -18,6 +20,5 @@ export function AuthGate({ children }: { children: ReactNode }) {
       router.refresh();
     });
   }, [router]);
-
   return children;
 }
