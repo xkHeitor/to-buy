@@ -134,8 +134,9 @@ export function DemoListDetail({ listId }: { listId: string }) {
           {category.items.length === 0 && <p className="pb-3 text-sm text-muted-foreground">Nenhum item por aqui ainda.</p>}
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
-              <li key={item.id} className="flex min-w-0 items-center gap-2 py-3 sm:gap-3">
+              <li key={item.id} aria-busy={pendingOperations.includes("toggle-" + item.id)} className="flex min-w-0 items-center gap-2 py-3 sm:gap-3">
                 <input type="checkbox" checked={item.checked} disabled={!canWrite || pendingOperations.includes("toggle-" + item.id)} onChange={() => void runOperation("toggle-" + item.id, () => toggleItem(currentList.id, category.id, item.id))} aria-label={`Marcar ${item.name} como comprado`} className="size-5 accent-purple-500 disabled:opacity-50" />
+                {pendingOperations.includes("toggle-" + item.id) && <span role="status" aria-label="Salvando alteração" className="size-3 animate-spin rounded-full border-2 border-primary border-r-transparent" />}
                 <span className={`text-xl ${item.checked ? "opacity-50" : ""}`}>{item.emoji}</span>
                 <span className={`min-w-0 flex-1 ${item.checked ? "text-muted-foreground line-through" : "font-semibold"}`}>{item.name}<span className="ml-2 text-xs text-muted-foreground">× {item.quantity}</span></span>
                 {canWrite && <button type="button" onClick={() => { setActionError(null); setDialogAction({ type: "delete-item", categoryId: category.id, itemId: item.id, label: item.name }); }} aria-label={`Excluir ${item.name}`} className="grid size-11 shrink-0 place-items-center rounded-xl text-xl text-muted-foreground transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">×</button>}
