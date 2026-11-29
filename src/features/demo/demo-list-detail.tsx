@@ -11,7 +11,7 @@ import { useDemo } from "./demo-provider";
 export function DemoListDetail({ listId }: { listId: string }) {
   const router = useRouter();
   const authUser = useAuthUser();
-  const { lists, createCategory, createItem, toggleItem, deleteItem, deleteCategory, updateList, updateMemberRole, removeMember } = useDemo();
+  const { lists, loading, createCategory, createItem, toggleItem, deleteItem, deleteCategory, updateList, updateMemberRole, removeMember } = useDemo();
   const list = lists.find((entry) => entry.id === listId);
   const [categoryName, setCategoryName] = useState("");
   const [categoryEmoji, setCategoryEmoji] = useState("✨");
@@ -23,8 +23,18 @@ export function DemoListDetail({ listId }: { listId: string }) {
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  if (!list && loading) {
+    return (
+      <main role="status" className="flex min-h-64 flex-col gap-4" aria-label="Carregando lista">
+        <div className="h-8 w-2/3 animate-pulse rounded-xl bg-muted" />
+        <div className="h-36 animate-pulse rounded-3xl bg-muted" />
+        <div className="h-36 animate-pulse rounded-3xl bg-muted" />
+      </main>
+    );
+  }
+
   if (!list) {
-    return <main className="py-10 text-center"><p className="text-4xl">🧭</p><h1 className="mt-3 text-2xl font-bold">Lista não encontrada</h1><Link href="/lists" className="mt-3 inline-block underline">Voltar às listas</Link></main>;
+    return <main className="py-10 text-center"><p className="text-4xl">🧭</p><h1 className="mt-3 text-2xl font-bold">Lista não encontrada ou sem acesso</h1><p className="mt-2 text-sm text-muted-foreground">Confirme se você aceitou o convite com a conta Google correta.</p><Link href="/lists" className="mt-3 inline-block min-h-11 rounded-full bg-primary px-5 py-3 font-bold">Voltar às listas</Link></main>;
   }
 
   const currentList = list;
