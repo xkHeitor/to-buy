@@ -149,6 +149,17 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const subscriptions = useRef(new Map<string, Unsubscribe[]>());
 
+  function forgetUnavailableList(listId: string) {
+    subscriptions.current.get(listId)?.forEach((unsubscribe) => unsubscribe());
+    subscriptions.current.delete(listId);
+    setListIds((current) => current.filter((id) => id !== listId));
+    setSnapshots((current) => {
+      const remaining = { ...current };
+      delete remaining[listId];
+      return remaining;
+    });
+  }
+
   useEffect(() => {
     if (!db || !user) return;
     const membershipsQuery = query(collectionGroup(db, "members"), where("uid", "==", user.uid));
@@ -177,10 +188,31 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       if (subscriptions.current.has(listId)) continue;
       const root = doc(db, "lists", listId);
       const unsubs: Unsubscribe[] = [
-        onSnapshot(root, (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { categories: [], items: [], members: [] }), data: snapshot.data() ?? {} } })), (error) => console.error(`Failed to observe list ${listId} document`, error)),
-        onSnapshot(query(collection(db, "lists", listId, "categories"), orderBy("order")), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, items: [], members: [] }), categories: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => console.error(`Failed to observe categories for list ${listId}`, error)),
-        onSnapshot(query(collection(db, "lists", listId, "items"), orderBy("createdAt")), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], members: [] }), items: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => console.error(`Failed to observe items for list ${listId}`, error)),
-        onSnapshot(collection(db, "lists", listId, "members"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], items: [] }), members: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => console.error(`Failed to observe members for list ${listId}`, error)),
+        onSnapshot(root, (snapshot) => {
+          if (!snapshot.exists()) {
+            forgetUnavailableList(listId);
+            return;
+          }
+          setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { categories: [], items: [], members: [] }), data: snapshot.data() ?? {} } }));
+        }, (error) => {
+          if ((error as { code?: string }).code === "permission-denied") {
+            forgetUnavailableList(listId);
+            return;
+          }
+          console.error(`Failed to observe list ${listId} document`, error);
+        }),
+        onSnapshot(query(collection(db, "lists", listId, "categories"), orderBy("order")), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, items: [], members: [] }), categories: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => {
+          if ((error as { code?: string }).code === "permission-denied") forgetUnavailableList(listId);
+          else console.error(`Failed to observe categories for list ${listId}`, error);
+        }),
+        onSnapshot(query(collection(db, "lists", listId, "items"), orderBy("createdAt")), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], members: [] }), items: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => {
+          if ((error as { code?: string }).code === "permission-denied") forgetUnavailableList(listId);
+          else console.error(`Failed to observe items for list ${listId}`, error);
+        }),
+        onSnapshot(collection(db, "lists", listId, "members"), (snapshot) => setSnapshots((s) => ({ ...s, [listId]: { ...(s[listId] ?? { data: {}, categories: [], items: [] }), members: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })) } })), (error) => {
+          if ((error as { code?: string }).code === "permission-denied") forgetUnavailableList(listId);
+          else console.error(`Failed to observe members for list ${listId}`, error);
+        }),
       ];
       subscriptions.current.set(listId, unsubs);
     }
@@ -244,23 +276,10 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     },
     deleteList: async (id) => {
       if (!db || !user) throw new Error("firestore-not-ready");
-      subscriptions.current.get(id)?.forEach((unsubscribe) => unsubscribe());
-      subscriptions.current.delete(id);
-      setSnapshots((current) => {
-        const remaining = { ...current };
-        delete remaining[id];
-        return remaining;
-      });
-
-      try {
-        const token = await user?.getIdToken();
-        const response = await fetch("/api/lists/" + id, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
-        if (!response.ok) throw new Error("list-delete-failed");
-        setListIds((current) => current.filter((listId) => listId !== id));
-      } catch (error) {
-        setListIds((current) => [...current]);
-        throw error;
-      }
+      const token = await user.getIdToken();
+      const response = await fetch("/api/lists/" + id, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+      if (!response.ok) throw new Error("list-delete-failed");
+      forgetUnavailableList(id);
     },
     createCategory: async (listId, name, emoji) => {
       if (!db) throw new Error("firestore-not-ready");
