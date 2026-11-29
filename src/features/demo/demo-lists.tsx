@@ -34,6 +34,7 @@ export function DemoLists() {
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -183,8 +184,8 @@ export function DemoLists() {
                   {list.members?.some((member) => member.id === currentUid && member.role === "owner") && (
                     <button
                       type="button"
-                      onClick={() => setDeleteTarget({ id: list.id, name: list.name })}
-                      className="min-h-10 rounded-full bg-white/70 px-4 text-sm font-bold text-red-700 transition hover:bg-white"
+                      onClick={() => { setDeleteError(null); setDeleteTarget({ id: list.id, name: list.name }); }}
+                      className="min-h-11 w-full rounded-full bg-white/80 px-4 text-sm font-bold text-red-700 transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:w-auto"
                     >
                       Excluir lista
                     </button>
@@ -205,7 +206,7 @@ export function DemoLists() {
         confirmationHint="Para confirmar, digite exatamente o nome da lista:"
         destructive
         pending={deleting}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => { if (!deleting) { setDeleteTarget(null); setDeleteError(null); } }}
         onConfirm={async () => {
           if (!deleteTarget || deleting) return;
           setDeleting(true);
@@ -214,13 +215,18 @@ export function DemoLists() {
             await deleteList(deleteTarget.id);
             setDeleteTarget(null);
           } catch {
-            setError("Não foi possível excluir a lista. Verifique sua conexão e as permissões do Firebase Admin.");
-            setDeleteTarget(null);
+            setDeleteError("Não foi possível excluir a lista. Ela continua disponível. Verifique sua conexão e tente novamente.");
           } finally {
             setDeleting(false);
           }
         }}
-      />
+      >
+        {deleteError && (
+          <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm leading-5 text-red-700">
+            {deleteError}
+          </p>
+        )}
+      </ConfirmDialog>
 
       {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
         <p className="text-center text-xs text-muted-foreground">
