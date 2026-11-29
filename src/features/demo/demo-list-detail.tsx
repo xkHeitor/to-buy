@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthUser } from "@/features/auth/components/auth-gate";
 import { EmojiPicker } from "@/shared/ui/emoji-picker";
@@ -22,6 +22,25 @@ export function DemoListDetail({ listId }: { listId: string }) {
   const [renameValue, setRenameValue] = useState("");
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingOperations, setPendingOperations] = useState<string[]>([]);
+  const pendingOperationsRef = useRef(new Set<string>());
+
+  async function runOperation(key: string, operation: () => Promise<void>) {
+    if (pendingOperationsRef.current.has(key)) return false;
+    pendingOperationsRef.current.add(key);
+    setPendingOperations((current) => [...current, key]);
+    setActionError(null);
+    try {
+      await operation();
+      return true;
+    } catch {
+      setActionError("Não foi possível concluir a operação. Verifique sua conexão e tente novamente.");
+      return false;
+    } finally {
+      pendingOperationsRef.current.delete(key);
+      setPendingOperations((current) => current.filter((entry) => entry !== key));
+    }
+  }
 
   if (!list && loading) {
     return (
@@ -79,7 +98,7 @@ export function DemoListDetail({ listId }: { listId: string }) {
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: allItems.length ? `${checked / allItems.length * 100}%` : "0%" }} /></div>
       </div>
 
-      {isOwner && (
+      {actionError && !dialogAction && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}\n\n      {isOwner && (
         <section className="min-w-0 rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card) sm:p-5">
           <h2 className="mb-3 font-extrabold">Pessoas nesta lista 👥</h2>
           <ul className="space-y-2">
@@ -88,7 +107,7 @@ export function DemoListDetail({ listId }: { listId: string }) {
                 <div><p className="font-semibold">{member.name}</p><p className="text-xs text-muted-foreground">{member.email}</p></div>
                 {member.role === "owner" ? <span className="rounded-full bg-pastel-yellow px-3 py-1 text-xs font-bold">Dono</span> : (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select aria-label={`Permissão de ${member.name}`} value={member.role} onChange={(event) => void updateMemberRole(currentList.id, member.id, event.target.value as "editor" | "viewer")} className="rounded-full border border-border bg-white px-2 py-1 text-xs"><option value="editor">Editor</option><option value="viewer">Leitor</option></select>
+                    <select aria-label={`Permissão de ${member.name}`} value={member.role} disabled={pendingOperations.includes("member-role-" + member.id)} onChange={(event) => void runOperation("member-role-" + member.id, () => updateMemberRole(currentList.id, member.id, event.target.value as "editor" | "viewer"))} className="rounded-full border border-border bg-white px-2 py-1 text-xs disabled:opacity-50"><option value="editor">Editor</option><option value="viewer">Leitor</option></select>
                     <button onClick={() => { setActionError(null); setDialogAction({ type: "remove-member", memberId: member.id, label: member.name }); }} className="min-h-10 rounded-full px-3 text-xs font-semibold text-red-700 underline">Remover</button>
                   </div>
                 )}
@@ -106,7 +125,7 @@ export function DemoListDetail({ listId }: { listId: string }) {
           <ul className="divide-y divide-border">
             {category.items.map((item) => (
               <li key={item.id} className="flex min-w-0 items-center gap-2 py-3 sm:gap-3">
-                <input type="checkbox" checked={item.checked} disabled={!canWrite} onChange={() => void toggleItem(currentList.id, category.id, item.id)} aria-label={`Marcar ${item.name} como comprado`} className="size-5 accent-purple-500 disabled:opacity-50" />
+                <input type="checkbox" checked={item.checked} disabled={!canWrite || pendingOperations.includes("toggle-" + item.id)} onChange={() => void runOperation("toggle-" + item.id, () => toggleItem(currentList.id, category.id, item.id))} aria-label={`Marcar ${item.name} como comprado`} className="size-5 accent-purple-500 disabled:opacity-50" />
                 <span className={`text-xl ${item.checked ? "opacity-50" : ""}`}>{item.emoji}</span>
                 <span className={`min-w-0 flex-1 ${item.checked ? "text-muted-foreground line-through" : "font-semibold"}`}>{item.name}<span className="ml-2 text-xs text-muted-foreground">× {item.quantity}</span></span>
                 {canWrite && <button type="button" onClick={() => { setActionError(null); setDialogAction({ type: "delete-item", categoryId: category.id, itemId: item.id, label: item.name }); }} aria-label={`Excluir ${item.name}`} className="grid size-11 shrink-0 place-items-center rounded-xl text-xl text-muted-foreground transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">×</button>}
@@ -116,9 +135,9 @@ export function DemoListDetail({ listId }: { listId: string }) {
           {canWrite && (
             <form onSubmit={(event) => addItem(event, category.id)} className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_4rem_auto] gap-2">
               <EmojiPicker label={`Emoji do item em ${category.name}`} value={itemEmoji[category.id] ?? "🛍️"} onChange={(emoji) => setItemEmoji((state) => ({ ...state, [category.id]: emoji }))} />
-              <input aria-label={`Novo item em ${category.name}`} placeholder="Adicionar item..." value={newItem[category.id] ?? ""} onChange={(event) => setNewItem((state) => ({ ...state, [category.id]: event.target.value }))} className="min-w-0 flex-1 rounded-xl border border-border px-3 py-2" />
+              <input aria-label={`Novo item em ${category.name}`} placeholder="Adicionar item..." value={newItem[category.id] ?? ""} disabled={pendingOperations.includes("create-item-" + category.id)} onChange={(event) => setNewItem((state) => ({ ...state, [category.id]: event.target.value }))} className="min-w-0 flex-1 rounded-xl border border-border px-3 py-2 disabled:opacity-60" />
               <input aria-label={`Quantidade em ${category.name}`} type="number" min="1" max="999" value={quantity[category.id] ?? "1"} onChange={(event) => setQuantity((state) => ({ ...state, [category.id]: event.target.value }))} className="min-h-11 w-16 rounded-xl border border-border px-2" />
-              <button className="min-h-11 min-w-11 rounded-xl bg-primary px-3 font-bold">+</button>
+              <button disabled={pendingOperations.includes("create-item-" + category.id) || !newItem[category.id]?.trim()} className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl bg-primary px-3 font-bold disabled:opacity-50">{pendingOperations.includes("create-item-" + category.id) ? <span aria-label="Adicionando item" className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : "+"}</button>
             </form>
           )}
         </section>
@@ -129,8 +148,8 @@ export function DemoListDetail({ listId }: { listId: string }) {
           <h2 className="mb-3 font-bold">＋ Nova categoria</h2>
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2">
             <EmojiPicker label="Emoji da categoria" value={categoryEmoji} onChange={setCategoryEmoji} />
-            <input aria-label="Nome da categoria" placeholder="Ex.: Padaria" value={categoryName} onChange={(event) => setCategoryName(event.target.value)} className="min-w-0 rounded-xl border border-border p-3" />
-            <button className="min-h-11 rounded-xl bg-primary px-4 font-bold">Adicionar</button>
+            <input aria-label="Nome da categoria" placeholder="Ex.: Padaria" value={categoryName} disabled={pendingOperations.includes("create-category")} onChange={(event) => setCategoryName(event.target.value)} className="min-w-0 rounded-xl border border-border p-3 disabled:opacity-60" />
+            <button disabled={pendingOperations.includes("create-category") || !categoryName.trim()} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-bold disabled:opacity-50">{pendingOperations.includes("create-category") ? "Adicionando..." : "Adicionar"}</button>
           </div>
         </form>
       )}
