@@ -72,6 +72,6 @@ describe("ConfirmDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Aguarde..." })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Processando..." })).toBeDisabled();
   });
 });

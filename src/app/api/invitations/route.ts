@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 import { z } from "zod";
@@ -37,18 +37,51 @@ export async function POST(request: Request) {
     const existingMember = await listRef.collection("members").where("email", "==", email).limit(1).get();
     if (!existingMember.empty) return NextResponse.json({ error: "already-member" }, { status: 409 });
 
+    // A deterministic document ID plus a transaction makes repeated/concurrent
+    // submissions for the same list and e-mail idempotent.
+    const invitationId = createHash("sha256").update(listId + ":" + email).digest("hex");
+    const invitationRef = db.collection("invitations").doc(invitationId);
     const token = randomUUID();
-    const invitationRef = db.collection("invitations").doc();
-    await invitationRef.set({
-      listId,
-      inviteeEmail: email,
-      role,
-      invitedBy: user.uid,
-      status: "pending",
-      token,
-      expiresAt: Timestamp.fromDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
-      createdAt: Timestamp.now(),
+    const now = Date.now();
+    const expiresAt = Timestamp.fromDate(new Date(now + 7 * 24 * 60 * 60 * 1000));
+    const pendingInvitationsQuery = db
+      .collection("invitations")
+      .where("listId", "==", listId);
+    const created = await db.runTransaction(async (transaction) => {
+      const [existingPending, existing] = await Promise.all([
+        transaction.get(pendingInvitationsQuery),
+        transaction.get(invitationRef),
+      ]);
+      const existingData = existing.data();
+      if (
+        existingPending.docs.some((entry) => {
+          const data = entry.data();
+          return data.inviteeEmail === email && data.status === "pending" && data.expiresAt instanceof Timestamp && data.expiresAt.toMillis() > now;
+        }) ||
+        (existing.exists &&
+          existingData?.status === "pending" &&
+          existingData.expiresAt instanceof Timestamp &&
+          existingData.expiresAt.toMillis() > now)
+      ) {
+        return false;
+      }
+
+      transaction.set(invitationRef, {
+        listId,
+        inviteeEmail: email,
+        role,
+        invitedBy: user.uid,
+        status: "pending",
+        token,
+        expiresAt,
+        createdAt: Timestamp.now(),
+      });
+      return true;
     });
+
+    if (!created) {
+      return NextResponse.json({ error: "invitation-already-pending" }, { status: 409 });
+    }
 
     return NextResponse.json({ id: invitationRef.id, token, inviteUrl: `/invitations?invitationId=${invitationRef.id}&token=${token}` }, { status: 201 });
   } catch (error) {

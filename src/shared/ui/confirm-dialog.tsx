@@ -36,10 +36,6 @@ export function ConfirmDialog({
   const canConfirm = !confirmationPhrase || typedConfirmation.trim() === confirmationPhrase;
 
   useEffect(() => {
-    if (open) setTypedConfirmation("");
-  }, [open, confirmationPhrase]);
-
-  useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
@@ -51,23 +47,40 @@ export function ConfirmDialog({
       ref={dialogRef}
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-description"
+      aria-busy={pending}
       onCancel={(event) => {
         event.preventDefault();
         if (!pending) onClose();
       }}
       onClose={() => {
+        setTypedConfirmation("");
         if (open && !pending) onClose();
       }}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 w-full max-w-none rounded-b-none rounded-t-3xl border border-border bg-white p-0 pb-[env(safe-area-inset-bottom)] text-foreground shadow-2xl backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-md sm:rounded-3xl"
+      onClick={(event) => {
+        if (event.target === dialogRef.current && !pending) onClose();
+      }}
+      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[min(88dvh,48rem)] w-full max-w-none overflow-y-auto rounded-b-none rounded-t-[2rem] border border-border bg-white p-0 pb-[max(env(safe-area-inset-bottom),1rem)] text-foreground shadow-2xl backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-lg sm:rounded-[2rem] sm:pb-0"
     >
-      <div className="p-5 pb-6 sm:p-6">
-        <div className="mb-4 grid size-12 place-items-center rounded-2xl bg-red-50 text-2xl" aria-hidden="true">
-          {destructive ? "🗑️" : "✨"}
+      <div className="p-5 sm:p-7">
+        <div className="mb-5 flex items-start gap-4">
+          <div
+            className={`grid size-12 shrink-0 place-items-center rounded-2xl text-2xl ${destructive ? "bg-red-50 text-red-600" : "bg-pastel-lavender"}`}
+            aria-hidden="true"
+          >
+            {destructive ? "🗑️" : "✨"}
+          </div>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <h2 id="confirm-dialog-title" className="text-lg font-extrabold leading-snug sm:text-xl">
+              {title}
+            </h2>
+            <p id="confirm-dialog-description" className="mt-2 text-sm leading-6 text-muted-foreground">
+              {description}
+            </p>
+          </div>
         </div>
-        <h2 id="confirm-dialog-title" className="text-xl font-extrabold">{title}</h2>
-        <p id="confirm-dialog-description" className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+
         {confirmationPhrase && (
-          <label className="mt-4 block text-sm font-bold">
+          <label className="mt-5 block text-sm font-bold">
             {confirmationHint}
             <input
               autoFocus
@@ -75,17 +88,23 @@ export function ConfirmDialog({
               onChange={(event) => setTypedConfirmation(event.target.value)}
               disabled={pending}
               autoComplete="off"
-              className="mt-2 min-h-12 w-full rounded-xl border border-border bg-background px-3 font-normal outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/30"
+              spellCheck={false}
+              className="mt-2 min-h-12 w-full rounded-2xl border border-border bg-background px-4 font-normal outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-4 focus:ring-primary/20 disabled:opacity-60"
             />
+            <span className="mt-1.5 block text-xs font-normal text-muted-foreground">
+              {canConfirm ? "Confirmação pronta." : "O texto precisa ser exatamente igual."}
+            </span>
           </label>
         )}
+
         {children && <div className="mt-4">{children}</div>}
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+
+        <div className="mt-7 grid grid-cols-1 gap-2 sm:flex sm:flex-row sm:justify-end">
           <button
             type="button"
             disabled={pending}
             onClick={onClose}
-            className="min-h-12 w-full rounded-full border border-border px-5 font-bold transition hover:bg-muted disabled:opacity-50 sm:w-auto"
+            className="min-h-12 w-full rounded-2xl border border-border bg-white px-5 text-sm font-bold transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 sm:order-1 sm:w-auto"
           >
             {cancelLabel}
           </button>
@@ -93,9 +112,9 @@ export function ConfirmDialog({
             type="button"
             disabled={pending || !canConfirm}
             onClick={onConfirm}
-            className={`min-h-12 w-full rounded-full px-5 font-extrabold text-white transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${destructive ? "bg-red-600 hover:bg-red-700" : "bg-foreground hover:bg-foreground/90"}`}
+            className={`min-h-12 w-full rounded-2xl px-5 text-sm font-extrabold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-45 sm:order-2 sm:w-auto ${destructive ? "bg-red-600 hover:bg-red-700" : "bg-foreground hover:bg-foreground/90"}`}
           >
-            {pending ? "Aguarde..." : confirmLabel}
+            {pending ? "Processando..." : confirmLabel}
           </button>
         </div>
       </div>
