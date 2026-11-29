@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoLists } from "./demo-lists";
 
@@ -87,7 +87,7 @@ describe("DemoLists", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Excluir lista" }));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mercado" } });
-    fireEvent.click(screen.getByRole("button", { name: "Excluir lista", hidden: true }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Excluir lista" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível excluir a lista. Ela continua disponível.",
