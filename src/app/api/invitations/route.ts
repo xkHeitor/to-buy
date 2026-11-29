@@ -54,7 +54,10 @@ export async function POST(request: Request) {
       ]);
       const existingData = existing.data();
       if (
-        existingPending.docs.some((entry) => entry.data().inviteeEmail === email && entry.data().status === "pending") ||
+        existingPending.docs.some((entry) => {
+          const data = entry.data();
+          return data.inviteeEmail === email && data.status === "pending" && data.expiresAt instanceof Timestamp && data.expiresAt.toMillis() > now;
+        }) ||
         (existing.exists &&
           existingData?.status === "pending" &&
           existingData.expiresAt instanceof Timestamp &&
