@@ -18,6 +18,12 @@ vi.mock("@/features/auth/components/auth-gate", () => ({
 
 describe("DemoLists", () => {
   beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute("open", "");
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute("open");
+    };
     vi.clearAllMocks();
     mocks.useDemo.mockReturnValue({
       lists: [],
