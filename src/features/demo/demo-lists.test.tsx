@@ -46,7 +46,7 @@ describe("DemoLists", () => {
     fireEvent.click(coral);
 
     expect(coral).toHaveAttribute("aria-checked", "true");
-    expect(coral.querySelector("span")).toHaveStyle({ backgroundColor: "var(--pastel-coral)" });
+    expect(coral.querySelector("span")).toHaveStyle({ backgroundColor: "rgb(255, 201, 194)" });
     expect(screen.getByRole("radio", { name: "Cor Menta" })).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(screen.getByRole("button", { name: "Criar lista" }));
