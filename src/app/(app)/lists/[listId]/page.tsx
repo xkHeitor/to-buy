@@ -1,9 +1,16 @@
 import { Suspense } from "react";
 import { DemoListDetail } from "@/features/demo/demo-list-detail";
 
-export default async function ListDetailPage({ params }: { params: Promise<{ listId: string }> }) {
-  const { listId } = await params;
+type ListDetailPageProps = {
+  params: Promise<{ listId: string }>;
+};
 
+async function ListDetailContent({ params }: ListDetailPageProps) {
+  const { listId } = await params;
+  return <DemoListDetail listId={listId} />;
+}
+
+export default function ListDetailPage({ params }: ListDetailPageProps) {
   return (
     <Suspense
       fallback={
@@ -12,7 +19,7 @@ export default async function ListDetailPage({ params }: { params: Promise<{ lis
         </div>
       }
     >
-      <DemoListDetail listId={listId} />
+      <ListDetailContent params={params} />
     </Suspense>
   );
 }
