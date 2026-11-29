@@ -46,9 +46,7 @@ export async function POST(request: Request) {
     const expiresAt = Timestamp.fromDate(new Date(now + 7 * 24 * 60 * 60 * 1000));
     const pendingInvitationsQuery = db
       .collection("invitations")
-      .where("listId", "==", listId)
-      .where("inviteeEmail", "==", email)
-      .where("status", "==", "pending");
+      .where("listId", "==", listId);
     const created = await db.runTransaction(async (transaction) => {
       const [existingPending, existing] = await Promise.all([
         transaction.get(pendingInvitationsQuery),
@@ -56,7 +54,7 @@ export async function POST(request: Request) {
       ]);
       const existingData = existing.data();
       if (
-        !existingPending.empty ||
+        existingPending.docs.some((entry) => entry.data().inviteeEmail === email && entry.data().status === "pending") ||
         (existing.exists &&
           existingData?.status === "pending" &&
           existingData.expiresAt instanceof Timestamp &&
