@@ -71,6 +71,22 @@ describe("DemoInvitations", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Convite criado!");
   });
 
+  it("explains when the invited person is already a list member", async () => {
+    mocks.createInvitation.mockRejectedValueOnce(new Error("already-member"));
+    render(<DemoInvitations />);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "E-mail" }), {
+      target: { value: "friend@example.com" },
+    });
+    const form = screen.getByRole("button", { name: "Criar convite" }).closest("form");
+    if (!form) throw new Error("Invitation form not found");
+    fireEvent.submit(form);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Essa pessoa já participa desta lista.",
+    );
+  });
+
   it("shows sender, list and read-only permission for received invitations", () => {
     mocks.useDemo.mockReturnValue({
       lists: [baseList],
