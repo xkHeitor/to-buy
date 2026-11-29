@@ -64,21 +64,29 @@ export function DemoListDetail({ listId }: { listId: string }) {
   const allItems = currentList.categories.flatMap((category) => category.items);
   const checked = allItems.filter((item) => item.checked).length;
 
-  function addCategory(event: FormEvent<HTMLFormElement>) {
+  async function addCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!categoryName.trim()) return;
-    void createCategory(currentList.id, categoryName.trim(), categoryEmoji);
-    setCategoryName("");
-    setCategoryEmoji("✨");
+    const created = await runOperation("create-category", () =>
+      createCategory(currentList.id, categoryName.trim(), categoryEmoji),
+    );
+    if (created) {
+      setCategoryName("");
+      setCategoryEmoji("✨");
+    }
   }
 
-  function addItem(event: FormEvent<HTMLFormElement>, categoryId: string) {
+  async function addItem(event: FormEvent<HTMLFormElement>, categoryId: string) {
     event.preventDefault();
     const name = newItem[categoryId]?.trim();
     if (!name) return;
-    void createItem(currentList.id, categoryId, name, itemEmoji[categoryId] || "🛍️", Math.max(1, Number(quantity[categoryId] || 1)));
-    setNewItem((state) => ({ ...state, [categoryId]: "" }));
-    setQuantity((state) => ({ ...state, [categoryId]: "1" }));
+    const created = await runOperation("create-item-" + categoryId, () =>
+      createItem(currentList.id, categoryId, name, itemEmoji[categoryId] || "🛍️", Math.max(1, Number(quantity[categoryId] || 1))),
+    );
+    if (created) {
+      setNewItem((state) => ({ ...state, [categoryId]: "" }));
+      setQuantity((state) => ({ ...state, [categoryId]: "1" }));
+    }
   }
 
   return (
@@ -98,7 +106,9 @@ export function DemoListDetail({ listId }: { listId: string }) {
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: allItems.length ? `${checked / allItems.length * 100}%` : "0%" }} /></div>
       </div>
 
-      {actionError && !dialogAction && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}\n\n      {isOwner && (
+      {actionError && !dialogAction && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
+
+      {isOwner && (
         <section className="min-w-0 rounded-3xl border border-border bg-white p-4 shadow-(--shadow-card) sm:p-5">
           <h2 className="mb-3 font-extrabold">Pessoas nesta lista 👥</h2>
           <ul className="space-y-2">
