@@ -120,7 +120,7 @@ service cloud.firestore {
 
       match /categories/{categoryId} {
         allow read: if isMember(listId);
-        allow create: if canWrite(listId) && validCategory(request.resource.data);
+        allow create: if validCategory(request.resource.data)\n          && (canWrite(listId)\n            || (!exists(listPath(listId)) && validOwnerMembershipAfterCreate(listId)));
         allow update: if canWrite(listId)
           && validCategory(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt;
