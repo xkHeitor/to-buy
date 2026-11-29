@@ -44,14 +44,23 @@ export async function POST(request: Request) {
     const token = randomUUID();
     const now = Date.now();
     const expiresAt = Timestamp.fromDate(new Date(now + 7 * 24 * 60 * 60 * 1000));
+    const pendingInvitationsQuery = db
+      .collection("invitations")
+      .where("listId", "==", listId)
+      .where("inviteeEmail", "==", email)
+      .where("status", "==", "pending");
     const created = await db.runTransaction(async (transaction) => {
-      const existing = await transaction.get(invitationRef);
+      const [existingPending, existing] = await Promise.all([
+        transaction.get(pendingInvitationsQuery),
+        transaction.get(invitationRef),
+      ]);
       const existingData = existing.data();
       if (
-        existing.exists &&
-        existingData?.status === "pending" &&
-        existingData.expiresAt instanceof Timestamp &&
-        existingData.expiresAt.toMillis() > now
+        !existingPending.empty ||
+        (existing.exists &&
+          existingData?.status === "pending" &&
+          existingData.expiresAt instanceof Timestamp &&
+          existingData.expiresAt.toMillis() > now)
       ) {
         return false;
       }
