@@ -46,6 +46,7 @@ describe("DemoLists", () => {
     fireEvent.click(coral);
 
     expect(coral).toHaveAttribute("aria-checked", "true");
+    expect(coral.querySelector("span")).toHaveStyle({ backgroundColor: "var(--pastel-coral)" });
     expect(screen.getByRole("radio", { name: "Cor Menta" })).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(screen.getByRole("button", { name: "Criar lista" }));
@@ -54,6 +55,28 @@ describe("DemoLists", () => {
       expect(mocks.createList).toHaveBeenCalledWith("Compras do mês", "🛒", "coral");
     });
     expect(screen.queryByRole("heading", { name: "Criar uma lista" })).not.toBeInTheDocument();
+  });
+
+  it("disables repeated list creation while the first request is pending", async () => {
+    let finishCreation!: (id: string) => void;
+    mocks.createList.mockImplementationOnce(() => new Promise<string>((resolve) => { finishCreation = resolve; }));
+    render(<DemoLists />);
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova lista" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Nome da lista" }), {
+      target: { value: "Lista única" },
+    });
+    const form = screen.getByRole("heading", { name: "Criar uma lista" }).closest("form");
+    if (!form) throw new Error("List form not found");
+
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(mocks.createList).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Criando..." })).toBeDisabled();
+
+    finishCreation("new-list");
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Criar uma lista" })).not.toBeInTheDocument());
   });
 
   it("keeps the form open and shows an error when creation fails", async () => {
@@ -72,7 +95,6 @@ describe("DemoLists", () => {
     expect(screen.getByRole("heading", { name: "Criar uma lista" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Nome da lista" })).toHaveValue("Lista com erro");
   });
-
 
   it("keeps the delete confirmation open when the server rejects deletion", async () => {
     mocks.deleteList.mockRejectedValueOnce(new Error("permission denied"));
