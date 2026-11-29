@@ -33,7 +33,7 @@ import { useAuthUser } from "@/features/auth/components/auth-gate";
 export type DemoItem = { id: string; name: string; emoji: string; quantity: number; checked: boolean };
 export type DemoCategory = { id: string; name: string; emoji: string; items: DemoItem[] };
 export type DemoMember = { id: string; name: string; email: string; role: "owner" | "editor" | "viewer" };
-export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined" | "expired"; token?: string; direction?: "sent" | "received" };
+export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined" | "expired"; token?: string; direction?: "sent" | "received"; listName?: string; listEmoji?: string; inviterName?: string; inviterEmail?: string; createdAt?: string };
 export type DemoList = { id: string; name: string; emoji: string; color: string; categories: DemoCategory[]; members?: DemoMember[]; updatedAt: string };
 
 type DemoContextValue = {
@@ -105,7 +105,10 @@ function LocalProvider({ children }: { children: ReactNode }) {
     toggleItem: async (listId, categoryId, itemId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: category.items.map((item) => item.id === itemId ? { ...item, checked: !item.checked } : item) } : category) } : list) })),
     deleteItem: async (listId, categoryId, itemId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: category.items.filter((item) => item.id !== itemId) } : category) } : list) })),
     updateList: async (id, name) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === id ? { ...list, name } : list) })),
-    createInvitation: async (listId, email, role) => setState((s) => ({ ...s, invitations: [{ id: makeId(), listId, email, role, status: "pending" }, ...s.invitations] })),
+    createInvitation: async (listId, email, role) => setState((s) => {
+      const list = s.lists.find((entry) => entry.id === listId);
+      return { ...s, invitations: [{ id: makeId(), listId, email, role, status: "pending", direction: "sent", listName: list?.name, listEmoji: list?.emoji, inviterName: "Você", inviterEmail: "demo@to-buy.local", createdAt: new Date().toISOString() }, ...s.invitations] };
+    }),
     acceptInvitation: async (id) => setState((s) => {
       const invitation = s.invitations.find((entry) => entry.id === id);
       if (!invitation) return s;
@@ -229,7 +232,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     const invitationQuery = query(collection(db, "invitations"), where("inviteeEmail", "==", user.email.toLowerCase()));
     return onSnapshot(invitationQuery, (snapshot) => setReceivedInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
-      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "received" };
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "received", listName: data.listName, listEmoji: data.listEmoji, inviterName: data.inviterName, inviterEmail: data.inviterEmail, createdAt: data.createdAt?.toDate?.().toISOString?.() };
     })), (error) => console.error("Failed to load received invitations", error));
   }, [db, user]);
 
@@ -238,7 +241,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     const invitationQuery = query(collection(db, "invitations"), where("invitedBy", "==", user.uid));
     return onSnapshot(invitationQuery, (snapshot) => setSentInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
-      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "sent" };
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "sent", listName: data.listName, listEmoji: data.listEmoji, inviterName: data.inviterName, inviterEmail: data.inviterEmail, createdAt: data.createdAt?.toDate?.().toISOString?.() };
     })), (error) => console.error("Failed to load sent invitations", error));
   }, [db, user]);
 
@@ -269,7 +272,14 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       const categoryRef = doc(collection(db, "lists", listRef.id, "categories"));
       const batch = writeBatch(db);
       batch.set(listRef, { name, emoji, color, ownerId: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-      batch.set(doc(db, "lists", listRef.id, "members", user.uid), { uid: user.uid, role: "owner", invitedBy: user.uid, joinedAt: serverTimestamp(), displayName: user.displayName ?? user.email ?? "Você", email: user.email ?? "" });
+      batch.set(doc(db, "lists", listRef.id, "members", user.uid), {
+        uid: user.uid,
+        role: "owner",
+        invitedBy: user.uid,
+        joinedAt: serverTimestamp(),
+        displayName: user.displayName ?? user.email ?? "Você",
+        ...(user.email ? { email: user.email.toLowerCase() } : {}),
+      });
       batch.set(categoryRef, { name: "Geral", emoji: "✨", order: 0, createdAt: serverTimestamp() });
       await batch.commit();
       return listRef.id;
@@ -317,7 +327,8 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       if (!user) throw new Error("not-authenticated");
       const token = await user?.getIdToken();
       const response = await fetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ listId, email, role }) });
-      if (!response.ok) throw new Error("invitation-create-failed");
+      const result = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(result?.error ?? "invitation-create-failed");
     },
     acceptInvitation: async (id) => {
       if (!user) throw new Error("not-authenticated");

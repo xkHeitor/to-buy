@@ -51,7 +51,8 @@ export function DemoLists() {
       setEmoji("🛒");
       setColor("mint");
       setCreating(false);
-    } catch {
+    } catch (error) {
+      console.error("Failed to create list", error);
       setError("Não foi possível criar a lista. Confira sua conexão e as regras do Firestore.");
     } finally {
       submittingRef.current = false;

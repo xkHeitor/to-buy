@@ -34,56 +34,79 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
     }
 
-    const existingMember = await listRef.collection("members").where("email", "==", email).limit(1).get();
-    if (!existingMember.empty) return NextResponse.json({ error: "already-member" }, { status: 409 });
+    const existingMembers = await listRef.collection("members").get();
+    const alreadyMember = existingMembers.docs.some(
+      (entry) => String(entry.data().email ?? "").trim().toLowerCase() === email,
+    );
+    if (alreadyMember) return NextResponse.json({ error: "already-member" }, { status: 409 });
 
-    // A deterministic document ID plus a transaction makes repeated/concurrent
-    // submissions for the same list and e-mail idempotent.
+    const listData = list.data() ?? {};
     const invitationId = createHash("sha256").update(listId + ":" + email).digest("hex");
     const invitationRef = db.collection("invitations").doc(invitationId);
     const token = randomUUID();
     const now = Date.now();
     const expiresAt = Timestamp.fromDate(new Date(now + 7 * 24 * 60 * 60 * 1000));
-    const pendingInvitationsQuery = db
-      .collection("invitations")
-      .where("listId", "==", listId);
+    const pendingInvitationsQuery = db.collection("invitations").where("listId", "==", listId);
     const created = await db.runTransaction(async (transaction) => {
       const [existingPending, existing] = await Promise.all([
         transaction.get(pendingInvitationsQuery),
         transaction.get(invitationRef),
       ]);
       const existingData = existing.data();
-      if (
-        existingPending.docs.some((entry) => {
-          const data = entry.data();
-          return data.inviteeEmail === email && data.status === "pending" && data.expiresAt instanceof Timestamp && data.expiresAt.toMillis() > now;
-        }) ||
-        (existing.exists &&
-          existingData?.status === "pending" &&
-          existingData.expiresAt instanceof Timestamp &&
-          existingData.expiresAt.toMillis() > now)
-      ) {
-        return false;
+      const pendingInvitation = existingPending.docs.find((entry) => {
+        const data = entry.data();
+        return data.inviteeEmail === email
+          && data.status === "pending"
+          && data.expiresAt instanceof Timestamp
+          && data.expiresAt.toMillis() > now;
+      });
+      const deterministicPending = existing.exists
+        && existingData?.status === "pending"
+        && existingData.expiresAt instanceof Timestamp
+        && existingData.expiresAt.toMillis() > now;
+
+      if (pendingInvitation) {
+        return {
+          created: false,
+          id: pendingInvitation.id,
+          token: String(pendingInvitation.data().token ?? ""),
+        };
+      }
+      if (deterministicPending) {
+        return {
+          created: false,
+          id: invitationRef.id,
+          token: String(existingData?.token ?? ""),
+        };
       }
 
       transaction.set(invitationRef, {
         listId,
+        listName: String(listData.name ?? "Lista compartilhada"),
+        listEmoji: String(listData.emoji ?? "🛒"),
         inviteeEmail: email,
         role,
         invitedBy: user.uid,
+        inviterName: user.name ?? user.email,
+        inviterEmail: user.email,
         status: "pending",
         token,
         expiresAt,
         createdAt: Timestamp.now(),
       });
-      return true;
+      return { created: true, id: invitationRef.id, token };
     });
 
-    if (!created) {
-      return NextResponse.json({ error: "invitation-already-pending" }, { status: 409 });
+    if (!created.token) {
+      return NextResponse.json({ error: "invitation-link-unavailable" }, { status: 409 });
     }
 
-    return NextResponse.json({ id: invitationRef.id, token, inviteUrl: `/invitations?invitationId=${invitationRef.id}&token=${token}` }, { status: 201 });
+    return NextResponse.json({
+      id: created.id,
+      token: created.token,
+      inviteUrl: `/invitations?invitationId=${created.id}&token=${created.token}`,
+      existing: !created.created,
+    }, { status: created.created ? 201 : 200 });
   } catch (error) {
     if (error instanceof Error && error.message === "unauthorized") {
       return NextResponse.json({ error: "unauthorized" }, { status: 401 });

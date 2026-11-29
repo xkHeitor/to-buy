@@ -169,6 +169,19 @@ describe("lists", () => {
     await assertSucceeds(batch.commit());
   });
 
+  it("should allow creating a list with its default category in the same batch", async () => {
+    const db = dbOf("newowner", { email: "New.Owner@Example.com" });
+    const batch = writeBatch(db);
+    batch.set(doc(db, "lists", "l3"), { ...listData, ownerId: "newowner" });
+    batch.set(doc(db, "lists", "l3", "members", "newowner"), {
+      ...member("newowner", "owner"),
+      displayName: "New Owner",
+      email: "new.owner@example.com",
+    });
+    batch.set(doc(db, "lists", "l3", "categories", "general"), categoryData);
+    await assertSucceeds(batch.commit());
+  });
+
   it("should allow every color supported by the list creator", async () => {
     const colors = [
       "mint", "pink", "lavender", "yellow", "peach", "coral",
