@@ -37,16 +37,13 @@ export async function POST(request: Request) {
     const existingMember = await listRef.collection("members").where("email", "==", email).limit(1).get();
     if (!existingMember.empty) return NextResponse.json({ error: "already-member" }, { status: 409 });
 
-    // A deterministic document ID plus a transaction makes repeated/concurrent
-    // submissions for the same list and e-mail idempotent.
+    const listData = list.data() ?? {};
     const invitationId = createHash("sha256").update(listId + ":" + email).digest("hex");
     const invitationRef = db.collection("invitations").doc(invitationId);
     const token = randomUUID();
     const now = Date.now();
     const expiresAt = Timestamp.fromDate(new Date(now + 7 * 24 * 60 * 60 * 1000));
-    const pendingInvitationsQuery = db
-      .collection("invitations")
-      .where("listId", "==", listId);
+    const pendingInvitationsQuery = db.collection("invitations").where("listId", "==", listId);
     const created = await db.runTransaction(async (transaction) => {
       const [existingPending, existing] = await Promise.all([
         transaction.get(pendingInvitationsQuery),
@@ -68,9 +65,13 @@ export async function POST(request: Request) {
 
       transaction.set(invitationRef, {
         listId,
+        listName: String(listData.name ?? "Lista compartilhada"),
+        listEmoji: String(listData.emoji ?? "🛒"),
         inviteeEmail: email,
         role,
         invitedBy: user.uid,
+        inviterName: user.name ?? user.email,
+        inviterEmail: user.email,
         status: "pending",
         token,
         expiresAt,
