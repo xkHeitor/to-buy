@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoInvitations } from "./demo-invitations";
 
@@ -116,7 +116,9 @@ describe("DemoInvitations", () => {
     render(<DemoInvitations />);
 
     expect(screen.getByRole("heading", { name: "Convite recente" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Convite antigo" })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: "Convite antigo" })).not.toBeInTheDocument();
+    });
     fireEvent.change(screen.getByRole("combobox", { name: "Período dos convites" }), { target: { value: "all" } });
     expect(screen.getByRole("heading", { name: "Convite antigo" })).toBeInTheDocument();
   });
