@@ -123,6 +123,7 @@ type ListSnapshot = { data: DocumentData; categories: DocumentData[]; items: Doc
 function FirestoreProvider({ children }: { children: ReactNode }) {
   const user = useAuthUser();
   const [db, setDb] = useState<Firestore | null>(null);
+  const [loading, setLoading] = useState(true);
 
   // Firestore's browser SDK reads the current time during initialization.
   // Defer it until after hydration so Next.js prerendering stays deterministic.
@@ -146,7 +147,6 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
   const [receivedInvitations, setReceivedInvitations] = useState<DemoInvitation[]>([]);
   const [sentInvitations, setSentInvitations] = useState<DemoInvitation[]>([]);
   const invitations = useMemo(() => [...new Map([...receivedInvitations, ...sentInvitations].map((invite) => [invite.id, invite])).values()], [receivedInvitations, sentInvitations]);
-  const [loading, setLoading] = useState(true);
   const subscriptions = useRef(new Map<string, Unsubscribe[]>());
 
   function forgetUnavailableList(listId: string) {
