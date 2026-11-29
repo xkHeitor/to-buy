@@ -33,7 +33,7 @@ import { useAuthUser } from "@/features/auth/components/auth-gate";
 export type DemoItem = { id: string; name: string; emoji: string; quantity: number; checked: boolean };
 export type DemoCategory = { id: string; name: string; emoji: string; items: DemoItem[] };
 export type DemoMember = { id: string; name: string; email: string; role: "owner" | "editor" | "viewer" };
-export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined" | "expired"; token?: string; direction?: "sent" | "received" };
+export type DemoInvitation = { id: string; listId: string; email: string; role: "editor" | "viewer"; status: "pending" | "accepted" | "declined" | "expired"; token?: string; direction?: "sent" | "received"; listName?: string; listEmoji?: string; inviterName?: string; inviterEmail?: string; createdAt?: string };
 export type DemoList = { id: string; name: string; emoji: string; color: string; categories: DemoCategory[]; members?: DemoMember[]; updatedAt: string };
 
 type DemoContextValue = {
@@ -229,7 +229,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     const invitationQuery = query(collection(db, "invitations"), where("inviteeEmail", "==", user.email.toLowerCase()));
     return onSnapshot(invitationQuery, (snapshot) => setReceivedInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
-      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "received" };
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "received", listName: data.listName, listEmoji: data.listEmoji, inviterName: data.inviterName, inviterEmail: data.inviterEmail, createdAt: data.createdAt?.toDate?.().toISOString?.() };
     })), (error) => console.error("Failed to load received invitations", error));
   }, [db, user]);
 
@@ -238,7 +238,7 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
     const invitationQuery = query(collection(db, "invitations"), where("invitedBy", "==", user.uid));
     return onSnapshot(invitationQuery, (snapshot) => setSentInvitations(snapshot.docs.map((entry) => {
       const data = entry.data();
-      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "sent" };
+      return { id: entry.id, listId: data.listId, email: data.inviteeEmail, role: data.role, status: data.status, token: data.token, direction: "sent", listName: data.listName, listEmoji: data.listEmoji, inviterName: data.inviterName, inviterEmail: data.inviterEmail, createdAt: data.createdAt?.toDate?.().toISOString?.() };
     })), (error) => console.error("Failed to load sent invitations", error));
   }, [db, user]);
 
