@@ -36,10 +36,6 @@ export function ConfirmDialog({
   const canConfirm = !confirmationPhrase || typedConfirmation.trim() === confirmationPhrase;
 
   useEffect(() => {
-    if (open) setTypedConfirmation("");
-  }, [open, confirmationPhrase]);
-
-  useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
@@ -57,6 +53,7 @@ export function ConfirmDialog({
         if (!pending) onClose();
       }}
       onClose={() => {
+        setTypedConfirmation("");
         if (open && !pending) onClose();
       }}
       onClick={(event) => {
