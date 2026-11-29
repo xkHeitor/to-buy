@@ -41,7 +41,7 @@ export function DemoInvitations() {
   const [page, setPage] = useState(0);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    setNow(Date.now());
+    queueMicrotask(() => setNow(Date.now()));
   }, []);
 
   const creatingRef = useRef(false);
