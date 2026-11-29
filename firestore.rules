@@ -51,7 +51,7 @@ service cloud.firestore {
         && data.keys().hasAll(['name', 'emoji', 'color', 'ownerId', 'createdAt', 'updatedAt'])
         && validText(data.name, 60)
         && validText(data.emoji, 16)
-        && data.color in ['pink', 'mint', 'lavender', 'yellow']
+        && data.color in ['mint', 'pink', 'lavender', 'yellow', 'peach', 'coral', 'blue', 'sky', 'green', 'teal', 'lilac', 'gray']
         && data.ownerId is string
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -129,7 +129,9 @@ service cloud.firestore {
 
       match /items/{itemId} {
         allow read: if isMember(listId);
-        allow create: if canWrite(listId) && validItem(request.resource.data);
+        allow create: if canWrite(listId)
+          && validItem(request.resource.data)
+          && request.resource.data.createdBy == request.auth.uid;
         allow update: if canWrite(listId)
           && validItem(request.resource.data)
           && request.resource.data.createdBy == resource.data.createdBy
@@ -143,9 +145,14 @@ service cloud.firestore {
         // Owner bootstrap: only in the same batch that creates the list.
         allow create: if signedIn()
           && request.auth.uid == memberUid
-          && request.resource.data.keys().hasOnly(['uid', 'role', 'invitedBy', 'joinedAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'role', 'invitedBy', 'joinedAt', 'displayName', 'email'])
+          && request.resource.data.keys().hasAll(['uid', 'role', 'invitedBy', 'joinedAt'])
           && request.resource.data.uid == memberUid
+          && request.resource.data.invitedBy is string
+          && request.resource.data.joinedAt is timestamp
           && request.resource.data.role == 'owner'
+          && (!('displayName' in request.resource.data) || validText(request.resource.data.displayName, 100))
+          && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email)
           && !exists(listPath(listId))
           && getAfter(listPath(listId)).data.ownerId == request.auth.uid;
 
@@ -170,6 +177,7 @@ service cloud.firestore {
         && (
           (request.auth.token.email_verified == true
             && resource.data.inviteeEmail == request.auth.token.email.lower())
+          || resource.data.invitedBy == request.auth.uid
           || isOwner(resource.data.listId)
         );
       allow write: if false;

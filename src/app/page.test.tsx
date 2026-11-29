@@ -10,8 +10,8 @@ describe("HomePage", () => {
     expect(screen.getByRole("heading", { name: "to-buy" })).toBeInTheDocument();
   });
 
-  it("should offer local demo access when running in development", () => {
+  it("should offer Google sign-in", () => {
     render(<HomePage />);
-    expect(screen.getByRole("button", { name: "Experimentar agora" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar com Google" })).toBeInTheDocument();
   });
 });

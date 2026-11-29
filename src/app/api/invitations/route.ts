@@ -1,0 +1,61 @@
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { Timestamp } from "firebase-admin/firestore";
+import { z } from "zod";
+import { adminDb } from "@/data/firebase/admin";
+import { verifyApiUser } from "@/features/auth/server/verify-api-user";
+
+const invitationSchema = z.object({
+  listId: z.string().min(1),
+  email: z.string().email().transform((value) => value.trim().toLowerCase()),
+  role: z.enum(["editor", "viewer"]),
+});
+
+export async function POST(request: Request) {
+  try {
+    const user = await verifyApiUser(request);
+    if (!user.email || user.email_verified !== true) {
+      return NextResponse.json({ error: "verified-email-required" }, { status: 403 });
+    }
+    const parsed = invitationSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: "invalid-request" }, { status: 400 });
+    const { listId, email, role } = parsed.data;
+    if (email === user.email.toLowerCase()) {
+      return NextResponse.json({ error: "cannot-invite-yourself" }, { status: 400 });
+    }
+
+    const db = adminDb();
+    const listRef = db.collection("lists").doc(listId);
+    const [list, membership] = await Promise.all([
+      listRef.get(),
+      listRef.collection("members").doc(user.uid).get(),
+    ]);
+    if (!list.exists || !membership.exists || membership.data()?.role !== "owner") {
+      return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    }
+
+    const existingMember = await listRef.collection("members").where("email", "==", email).limit(1).get();
+    if (!existingMember.empty) return NextResponse.json({ error: "already-member" }, { status: 409 });
+
+    const token = randomUUID();
+    const invitationRef = db.collection("invitations").doc();
+    await invitationRef.set({
+      listId,
+      inviteeEmail: email,
+      role,
+      invitedBy: user.uid,
+      status: "pending",
+      token,
+      expiresAt: Timestamp.fromDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
+      createdAt: Timestamp.now(),
+    });
+
+    return NextResponse.json({ id: invitationRef.id, token, inviteUrl: `/invitations?invitationId=${invitationRef.id}&token=${token}` }, { status: 201 });
+  } catch (error) {
+    if (error instanceof Error && error.message === "unauthorized") {
+      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    }
+    console.error("Failed to create invitation", error);
+    return NextResponse.json({ error: "internal-error" }, { status: 500 });
+  }
+}

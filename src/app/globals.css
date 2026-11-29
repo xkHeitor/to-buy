@@ -16,6 +16,14 @@
   --pastel-mint: #c8f1dd;
   --pastel-lavender: #e3d4fa;
   --pastel-yellow: #fff3c4;
+  --pastel-peach: #ffdfc9;
+  --pastel-coral: #ffc9c2;
+  --pastel-blue: #d5e5ff;
+  --pastel-sky: #cdeff5;
+  --pastel-green: #dcefc7;
+  --pastel-teal: #c8ece8;
+  --pastel-lilac: #ead7f5;
+  --pastel-gray: #e8e5ed;
 }
 
 @theme inline {
@@ -31,6 +39,14 @@
   --color-pastel-mint: var(--pastel-mint);
   --color-pastel-lavender: var(--pastel-lavender);
   --color-pastel-yellow: var(--pastel-yellow);
+  --color-pastel-peach: var(--pastel-peach);
+  --color-pastel-coral: var(--pastel-coral);
+  --color-pastel-blue: var(--pastel-blue);
+  --color-pastel-sky: var(--pastel-sky);
+  --color-pastel-green: var(--pastel-green);
+  --color-pastel-teal: var(--pastel-teal);
+  --color-pastel-lilac: var(--pastel-lilac);
+  --color-pastel-gray: var(--pastel-gray);
   --font-sans: "Nunito Variable", ui-rounded, system-ui, sans-serif;
   --radius-card: 1.25rem;
   --shadow-card: 0 4px 16px rgb(61 51 80 / 0.06);
