@@ -66,4 +66,34 @@ describe("DemoLists", () => {
     expect(screen.getByRole("heading", { name: "Criar uma lista" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Nome da lista" })).toHaveValue("Lista com erro");
   });
+
+
+  it("keeps the delete confirmation open when the server rejects deletion", async () => {
+    mocks.deleteList.mockRejectedValueOnce(new Error("permission denied"));
+    mocks.useDemo.mockReturnValue({
+      lists: [{
+        id: "market",
+        name: "Mercado",
+        emoji: "🛒",
+        color: "mint",
+        categories: [],
+        members: [{ id: "local-demo-user", name: "Você", email: "demo@to-buy.local", role: "owner" }],
+      }],
+      createList: mocks.createList,
+      deleteList: mocks.deleteList,
+      loading: false,
+    });
+    render(<DemoLists />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Excluir lista" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mercado" } });
+    fireEvent.click(screen.getByRole("button", { name: "Excluir lista", hidden: true }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível excluir a lista. Ela continua disponível.",
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Mercado/ })).toBeInTheDocument();
+    expect(mocks.deleteList).toHaveBeenCalledWith("market");
+  });
 });
