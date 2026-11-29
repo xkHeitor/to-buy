@@ -44,21 +44,21 @@ export function DemoAccount() {
   return (
     <main className="flex flex-col gap-4">
       <div><p className="text-sm text-muted-foreground">Seu espaço</p><h1 className="text-2xl font-extrabold sm:text-3xl">Minha conta 👤</h1></div>
-      <section className="rounded-3xl border border-border bg-white p-5">
+      <section className="min-w-0 rounded-3xl border border-border bg-white p-4 sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
           {user?.photoURL ? <img src={user.photoURL} alt="" className="size-14 rounded-full" /> : <div className="grid size-14 place-items-center rounded-full bg-pastel-lavender text-2xl">🙂</div>}
           <div className="min-w-0"><h2 className="break-words font-bold">{user?.displayName ?? "Pessoa da demonstração"}</h2><p className="text-sm text-muted-foreground">{email}</p></div>
         </div>
         <p className="mt-4 text-sm text-muted-foreground">{demoMode ? "Modo de demonstração local. Os dados ficam salvos neste navegador." : "Sua conta Google está conectada ao to-buy."}</p>
       </section>
-      <section className="rounded-3xl border border-red-200 bg-white p-5">
+      <section className="min-w-0 rounded-3xl border border-red-200 bg-white p-4 sm:p-5">
         <h2 className="font-bold text-red-700">Zona de perigo</h2>
         <p className="my-2 text-sm text-muted-foreground">A exclusão remove seu perfil, convites e sua participação nas listas. Se você for o único participante de uma lista, ela também será excluída.</p>
         <label className="block text-sm font-semibold">Digite seu e-mail para confirmar
-          <input type="email" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder={email} className="mt-2 w-full rounded-xl border border-border p-3" />
+          <input type="email" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} placeholder={email} className="mt-2 min-h-12 w-full rounded-2xl border border-border p-3" />
         </label>
         {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-        <button disabled={deleting || confirmation.trim().toLowerCase() !== email.toLowerCase()} onClick={() => setConfirmOpen(true)} className="mt-4 min-h-11 rounded-full border border-red-300 px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-40">{deleting ? "Excluindo..." : "Excluir minha conta"}</button>
+        <button disabled={deleting || confirmation.trim().toLowerCase() !== email.toLowerCase()} onClick={() => setConfirmOpen(true)} className="mt-4 min-h-12 w-full rounded-full border border-red-300 px-4 py-2 text-sm font-bold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-40 sm:w-auto">{deleting ? "Excluindo..." : "Excluir minha conta"}</button>
       </section>
       <ConfirmDialog
         open={confirmOpen}
