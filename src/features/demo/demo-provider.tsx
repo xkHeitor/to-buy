@@ -105,7 +105,10 @@ function LocalProvider({ children }: { children: ReactNode }) {
     toggleItem: async (listId, categoryId, itemId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: category.items.map((item) => item.id === itemId ? { ...item, checked: !item.checked } : item) } : category) } : list) })),
     deleteItem: async (listId, categoryId, itemId) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === listId ? { ...list, categories: list.categories.map((category) => category.id === categoryId ? { ...category, items: category.items.filter((item) => item.id !== itemId) } : category) } : list) })),
     updateList: async (id, name) => setState((s) => ({ ...s, lists: s.lists.map((list) => list.id === id ? { ...list, name } : list) })),
-    createInvitation: async (listId, email, role) => setState((s) => ({ ...s, invitations: [{ id: makeId(), listId, email, role, status: "pending" }, ...s.invitations] })),
+    createInvitation: async (listId, email, role) => setState((s) => {
+      const list = s.lists.find((entry) => entry.id === listId);
+      return { ...s, invitations: [{ id: makeId(), listId, email, role, status: "pending", direction: "sent", listName: list?.name, listEmoji: list?.emoji, inviterName: "Você", inviterEmail: "demo@to-buy.local", createdAt: new Date().toISOString() }, ...s.invitations] };
+    }),
     acceptInvitation: async (id) => setState((s) => {
       const invitation = s.invitations.find((entry) => entry.id === id);
       if (!invitation) return s;
