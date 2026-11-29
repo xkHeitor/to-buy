@@ -4,6 +4,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "to-buy",
   description: "Listas de compras compartilhadas para o casal",
+  icons: {
+    icon: [{ url: "/icon.svg?v=2", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg?v=2"],
+  },
 };
 
 export const viewport: Viewport = {
