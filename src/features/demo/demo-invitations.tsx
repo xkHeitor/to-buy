@@ -82,8 +82,16 @@ export function DemoInvitations() {
       setDateFilter("15");
       setPage(0);
       setNotice("Convite criado! Ele já aparece na sua lista de enviados.");
-    } catch {
-      setError("Não foi possível criar o convite. Confira se você é dono da lista e se o Firebase Admin está configurado. Se já existe um convite pendente, use o link enviado anteriormente.");
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "invitation-create-failed";
+      const messages: Record<string, string> = {
+        "already-member": "Essa pessoa já participa desta lista. Você pode gerenciar a permissão dela na própria lista.",
+        "cannot-invite-yourself": "Você não pode enviar um convite para o seu próprio e-mail.",
+        "verified-email-required": "Sua conta precisa ter um e-mail verificado para enviar convites.",
+        forbidden: "Você precisa ser dono desta lista para convidar participantes.",
+        "invitation-link-unavailable": "Já existe um convite, mas não foi possível recuperar o link. Tente novamente.",
+      };
+      setError(messages[code] ?? "Não foi possível criar o convite. Confira sua conexão e tente novamente.");
     } finally {
       creatingRef.current = false;
       setCreating(false);
