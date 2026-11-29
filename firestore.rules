@@ -121,8 +121,7 @@ service cloud.firestore {
       match /categories/{categoryId} {
         allow read: if isMember(listId);
         allow create: if validCategory(request.resource.data)
-          && (canWrite(listId)
-            || (!exists(listPath(listId)) && validOwnerMembershipAfterCreate(listId)));
+          && (canWrite(listId) || validOwnerMembershipAfterCreate(listId));
         allow update: if canWrite(listId)
           && validCategory(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt;
@@ -154,7 +153,10 @@ service cloud.firestore {
           && request.resource.data.joinedAt is timestamp
           && request.resource.data.role == 'owner'
           && (!('displayName' in request.resource.data) || validText(request.resource.data.displayName, 100))
-          && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email)
+          && (!('email' in request.resource.data)
+            || (request.resource.data.email is string
+              && request.auth.token.email is string
+              && request.resource.data.email.lower() == request.auth.token.email.lower()))
           && !exists(listPath(listId))
           && getAfter(listPath(listId)).data.ownerId == request.auth.uid;
 
