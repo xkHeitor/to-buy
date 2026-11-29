@@ -102,7 +102,7 @@ describe("DemoInvitations", () => {
     expect(screen.getByText("✎ Editor · pode editar")).toBeInTheDocument();
   });
 
-  it("filters to the last 15 days by default and can show the full history", () => {
+  it("filters to the last 15 days by default and can show the full history", async () => {
     mocks.useDemo.mockReturnValue({
       lists: [baseList],
       invitations: [
