@@ -57,3 +57,21 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+
+/* Make interactive controls feel clickable without changing disabled states. */
+a[href],
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  cursor: not-allowed;
+}
