@@ -8,18 +8,18 @@ import { EmojiPicker } from "@/shared/ui/emoji-picker";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 const colors = [
-  { id: "mint", label: "Menta", cssColor: "var(--pastel-mint)" },
-  { id: "pink", label: "Rosa", cssColor: "var(--pastel-pink)" },
-  { id: "lavender", label: "Lavanda", cssColor: "var(--pastel-lavender)" },
-  { id: "yellow", label: "Amarelo", cssColor: "var(--pastel-yellow)" },
-  { id: "peach", label: "Pêssego", cssColor: "var(--pastel-peach)" },
-  { id: "coral", label: "Coral", cssColor: "var(--pastel-coral)" },
-  { id: "blue", label: "Azul", cssColor: "var(--pastel-blue)" },
-  { id: "sky", label: "Céu", cssColor: "var(--pastel-sky)" },
-  { id: "green", label: "Verde", cssColor: "var(--pastel-green)" },
-  { id: "teal", label: "Turquesa", cssColor: "var(--pastel-teal)" },
-  { id: "lilac", label: "Lilás", cssColor: "var(--pastel-lilac)" },
-  { id: "gray", label: "Cinza", cssColor: "var(--pastel-gray)" },
+  { id: "mint", label: "Menta", cssColor: "#c8f1dd" },
+  { id: "pink", label: "Rosa", cssColor: "#ffd6e0" },
+  { id: "lavender", label: "Lavanda", cssColor: "#e3d4fa" },
+  { id: "yellow", label: "Amarelo", cssColor: "#fff3c4" },
+  { id: "peach", label: "Pêssego", cssColor: "#ffdfc9" },
+  { id: "coral", label: "Coral", cssColor: "#ffc9c2" },
+  { id: "blue", label: "Azul", cssColor: "#d5e5ff" },
+  { id: "sky", label: "Céu", cssColor: "#cdeff5" },
+  { id: "green", label: "Verde", cssColor: "#dcefc7" },
+  { id: "teal", label: "Turquesa", cssColor: "#c8ece8" },
+  { id: "lilac", label: "Lilás", cssColor: "#ead7f5" },
+  { id: "gray", label: "Cinza", cssColor: "#e8e5ed" },
 ];
 
 export function DemoLists() {
