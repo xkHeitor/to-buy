@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useDemo } from "./demo-provider";
 import { useAuthUser } from "@/features/auth/components/auth-gate";
 
@@ -39,21 +39,27 @@ export function DemoInvitations() {
   const [activeTab, setActiveTab] = useState<InvitationTab>("received");
   const [dateFilter, setDateFilter] = useState<DateFilter>("15");
   const [page, setPage] = useState(0);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+  }, []);
+
   const creatingRef = useRef(false);
   const respondingRef = useRef(new Set<string>());
 
   const visibleInvitations = useMemo(() => {
-    const cutoff = Date.now() - 15 * 24 * 60 * 60 * 1000;
+    const cutoff = now === null ? null : now - 15 * 24 * 60 * 60 * 1000;
     return invitations
       .filter((invite) => (invite.direction ?? "received") === activeTab)
       .filter((invite) => {
         if (dateFilter === "all") return true;
+        if (cutoff === null) return true;
         if (!invite.createdAt) return false;
         const createdAt = new Date(invite.createdAt).getTime();
         return Number.isFinite(createdAt) && createdAt >= cutoff;
       })
       .sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
-  }, [activeTab, dateFilter, invitations]);
+  }, [activeTab, dateFilter, invitations, now]);
 
   const pageCount = Math.max(1, Math.ceil(visibleInvitations.length / PAGE_SIZE));
   const paginatedInvitations = visibleInvitations.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
