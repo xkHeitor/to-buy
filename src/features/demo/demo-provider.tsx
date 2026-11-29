@@ -272,7 +272,14 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       const categoryRef = doc(collection(db, "lists", listRef.id, "categories"));
       const batch = writeBatch(db);
       batch.set(listRef, { name, emoji, color, ownerId: user.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-      batch.set(doc(db, "lists", listRef.id, "members", user.uid), { uid: user.uid, role: "owner", invitedBy: user.uid, joinedAt: serverTimestamp(), displayName: user.displayName ?? user.email ?? "Você", email: user.email ?? "" });
+      batch.set(doc(db, "lists", listRef.id, "members", user.uid), {
+        uid: user.uid,
+        role: "owner",
+        invitedBy: user.uid,
+        joinedAt: serverTimestamp(),
+        displayName: user.displayName ?? user.email ?? "Você",
+        ...(user.email ? { email: user.email.toLowerCase() } : {}),
+      });
       batch.set(categoryRef, { name: "Geral", emoji: "✨", order: 0, createdAt: serverTimestamp() });
       await batch.commit();
       return listRef.id;
@@ -320,7 +327,8 @@ function FirestoreProvider({ children }: { children: ReactNode }) {
       if (!user) throw new Error("not-authenticated");
       const token = await user?.getIdToken();
       const response = await fetch("/api/invitations", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ listId, email, role }) });
-      if (!response.ok) throw new Error("invitation-create-failed");
+      const result = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) throw new Error(result?.error ?? "invitation-create-failed");
     },
     acceptInvitation: async (id) => {
       if (!user) throw new Error("not-authenticated");
