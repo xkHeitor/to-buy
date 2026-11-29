@@ -1,25 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useDemo } from "./demo-provider";
 import { useAuthUser } from "@/features/auth/components/auth-gate";
 import { EmojiPicker } from "@/shared/ui/emoji-picker";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 const colors = [
-  { id: "mint", label: "Menta", className: "bg-pastel-mint" },
-  { id: "pink", label: "Rosa", className: "bg-pastel-pink" },
-  { id: "lavender", label: "Lavanda", className: "bg-pastel-lavender" },
-  { id: "yellow", label: "Amarelo", className: "bg-pastel-yellow" },
-  { id: "peach", label: "Pêssego", className: "bg-pastel-peach" },
-  { id: "coral", label: "Coral", className: "bg-pastel-coral" },
-  { id: "blue", label: "Azul", className: "bg-pastel-blue" },
-  { id: "sky", label: "Céu", className: "bg-pastel-sky" },
-  { id: "green", label: "Verde", className: "bg-pastel-green" },
-  { id: "teal", label: "Turquesa", className: "bg-pastel-teal" },
-  { id: "lilac", label: "Lilás", className: "bg-pastel-lilac" },
-  { id: "gray", label: "Cinza", className: "bg-pastel-gray" },
+  { id: "mint", label: "Menta", cssColor: "var(--pastel-mint)" },
+  { id: "pink", label: "Rosa", cssColor: "var(--pastel-pink)" },
+  { id: "lavender", label: "Lavanda", cssColor: "var(--pastel-lavender)" },
+  { id: "yellow", label: "Amarelo", cssColor: "var(--pastel-yellow)" },
+  { id: "peach", label: "Pêssego", cssColor: "var(--pastel-peach)" },
+  { id: "coral", label: "Coral", cssColor: "var(--pastel-coral)" },
+  { id: "blue", label: "Azul", cssColor: "var(--pastel-blue)" },
+  { id: "sky", label: "Céu", cssColor: "var(--pastel-sky)" },
+  { id: "green", label: "Verde", cssColor: "var(--pastel-green)" },
+  { id: "teal", label: "Turquesa", cssColor: "var(--pastel-teal)" },
+  { id: "lilac", label: "Lilás", cssColor: "var(--pastel-lilac)" },
+  { id: "gray", label: "Cinza", cssColor: "var(--pastel-gray)" },
 ];
 
 export function DemoLists() {
@@ -32,6 +32,7 @@ export function DemoLists() {
   const [color, setColor] = useState("mint");
   const [creating, setCreating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -39,8 +40,9 @@ export function DemoLists() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedName = name.trim();
-    if (!trimmedName || submitting) return;
+    if (!trimmedName || submittingRef.current) return;
 
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -52,6 +54,7 @@ export function DemoLists() {
     } catch {
       setError("Não foi possível criar a lista. Confira sua conexão e as regras do Firestore.");
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -65,11 +68,12 @@ export function DemoLists() {
         </div>
         <button
           type="button"
+          disabled={submitting}
           onClick={() => {
             setError(null);
             setCreating((current) => !current);
           }}
-          className="min-h-11 shrink-0 rounded-full bg-primary px-4 py-3 text-sm font-bold shadow-(--shadow-card) sm:text-base"
+          className="min-h-11 shrink-0 rounded-full bg-primary px-4 py-3 text-sm font-bold shadow-(--shadow-card) disabled:opacity-50 sm:text-base"
         >
           + Nova lista
         </button>
@@ -82,7 +86,7 @@ export function DemoLists() {
       )}
 
       {creating && (
-        <form onSubmit={submit} className="rounded-(--radius-card) border border-border bg-white p-5 shadow-(--shadow-card)">
+        <form onSubmit={submit} className="rounded-(--radius-card) border border-border bg-white p-5 shadow-(--shadow-card)" aria-busy={submitting}>
           <h2 className="mb-3 text-lg font-bold">Criar uma lista</h2>
           <div className="flex gap-2">
             <EmojiPicker label="Emoji da lista" value={emoji} onChange={setEmoji} />
@@ -95,10 +99,11 @@ export function DemoLists() {
               className="min-w-0 flex-1 rounded-xl border border-border p-3"
               maxLength={60}
               required
+              disabled={submitting}
             />
           </div>
 
-          <fieldset className="mt-4">
+          <fieldset className="mt-4" disabled={submitting}>
             <legend className="mb-2 text-sm font-semibold">Escolha uma cor</legend>
             <div role="radiogroup" aria-label="Cor da lista" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {colors.map((item) => {
@@ -111,9 +116,9 @@ export function DemoLists() {
                     aria-label={`Cor ${item.label}`}
                     aria-checked={selected}
                     onClick={() => setColor(item.id)}
-                    className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${selected ? "border-foreground bg-muted font-bold ring-2 ring-primary" : "border-border hover:border-foreground/40"}`}
+                    className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "border-foreground bg-muted font-bold ring-2 ring-primary" : "border-border hover:border-foreground/40"}`}
                   >
-                    <span aria-hidden="true" className={`size-5 shrink-0 rounded-full ${item.className}`} />
+                    <span aria-hidden="true" className="size-5 shrink-0 rounded-full border border-black/10" style={{ backgroundColor: item.cssColor }} />
                     {item.label}
                     {selected && <span aria-hidden="true" className="ml-auto">✓</span>}
                   </button>
@@ -134,8 +139,9 @@ export function DemoLists() {
             <button
               type="submit"
               disabled={submitting || !name.trim()}
-              className="rounded-full bg-primary px-5 py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {submitting && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />}
               {submitting ? "Criando..." : "Criar lista"}
             </button>
           </div>
@@ -161,10 +167,12 @@ export function DemoLists() {
               (sum, category) => sum + category.items.filter((item) => item.checked).length,
               0,
             );
+            const listColor = colors.find((item) => item.id === list.color)?.cssColor;
             return (
               <article
                 key={list.id}
-                className={`rounded-3xl border border-border p-5 shadow-(--shadow-card) ${colors.find((item) => item.id === list.color)?.className ?? "bg-white"}`}
+                className="rounded-3xl border border-border p-5 shadow-(--shadow-card)"
+                style={listColor ? { backgroundColor: listColor } : undefined}
               >
                 <Link href={`/lists/${list.id}`} className="block">
                   <div className="text-4xl">{list.emoji}</div>
