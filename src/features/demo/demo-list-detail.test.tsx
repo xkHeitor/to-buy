@@ -74,7 +74,7 @@ describe("DemoListDetail", () => {
     expect(screen.getByRole("button", { name: /Limpar comprados/ })).toBeInTheDocument();
   });
 
-  it("asks for confirmation before clearing purchased items", async () => {
+  it("asks for confirmation before clearing purchased items", () => {
     render(<DemoListDetail listId="market" />);
     fireEvent.click(screen.getByRole("button", { name: /Limpar comprados/ }));
     expect(screen.getByRole("dialog")).toHaveTextContent("1 item comprado");
