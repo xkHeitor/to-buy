@@ -7,7 +7,7 @@ import { DemoListDetail } from "./demo-list-detail";
 const mocks = vi.hoisted(() => ({
   useDemo: vi.fn(),
   push: vi.fn(),
-  clearPurchasedItems: vi.fn(),
+  deleteItem: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -66,9 +66,9 @@ describe("DemoListDetail", () => {
       updateList: vi.fn(),
       updateMemberRole: vi.fn(),
       removeMember: vi.fn(),
-      clearPurchasedItems: mocks.clearPurchasedItems,
+      deleteItem: mocks.deleteItem,
     });
-    mocks.clearPurchasedItems.mockResolvedValue(undefined);
+    mocks.deleteItem.mockResolvedValue(undefined);
   });
 
   it("shows a clear-purchased action only when there are checked items", () => {
@@ -81,6 +81,6 @@ describe("DemoListDetail", () => {
     fireEvent.click(screen.getByRole("button", { name: /Limpar comprados/ }));
     expect(screen.getByRole("dialog")).toHaveTextContent("1 item comprado");
     fireEvent.click(screen.getByRole("button", { name: "Limpar itens comprados" }));
-    expect(mocks.clearPurchasedItems).toHaveBeenCalledWith("market");
+    expect(mocks.deleteItem).toHaveBeenCalledWith("market", "produce", "done");
   });
 });
