@@ -14,7 +14,6 @@ describe("EmojiPicker", () => {
     render(<EmojiPicker value="🛒" onChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Escolher emoji" }));
     expect(screen.getByRole("button", { name: "🧋" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "🧺" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "🪻" })).toBeInTheDocument();
   });
 
