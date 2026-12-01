@@ -1,6 +1,5 @@
-"use client";
-
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { AnchorHTMLAttributes } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DemoListDetail } from "./demo-list-detail";
 
@@ -11,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+  default: ({ href, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a href={href} {...props}>{children}</a>
   ),
 }));
@@ -61,7 +60,6 @@ describe("DemoListDetail", () => {
       createCategory: vi.fn(),
       createItem: vi.fn(),
       toggleItem: vi.fn(),
-      deleteItem: vi.fn(),
       deleteCategory: vi.fn(),
       updateList: vi.fn(),
       updateMemberRole: vi.fn(),
