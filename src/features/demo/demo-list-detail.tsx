@@ -18,7 +18,7 @@ export function DemoListDetail({ listId }: { listId: string }) {
   const [newItem, setNewItem] = useState<Record<string, string>>({});
   const [itemEmoji, setItemEmoji] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState<Record<string, string>>({});
-  const [dialogAction, setDialogAction] = useState<{ type: "delete-item"; categoryId: string; itemId: string; label: string } | { type: "delete-category"; categoryId: string; label: string } | { type: "remove-member"; memberId: string; label: string } | { type: "rename-list" } | null>(null);
+  const [dialogAction, setDialogAction] = useState<{ type: "delete-item"; categoryId: string; itemId: string; label: string } | { type: "delete-category"; categoryId: string; label: string } | { type: "remove-member"; memberId: string; label: string } | { type: "rename-list" } | { type: "clear-purchased" } | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -62,7 +62,8 @@ export function DemoListDetail({ listId }: { listId: string }) {
   const canWrite = currentRole === "owner" || currentRole === "editor";
   const isOwner = currentRole === "owner";
   const allItems = currentList.categories.flatMap((category) => category.items);
-  const checked = allItems.filter((item) => item.checked).length;
+  const checkedItems = currentList.categories.flatMap((category) => category.items.filter((item) => item.checked).map((item) => ({ categoryId: category.id, itemId: item.id })));
+  const checked = checkedItems.length;
 
   async function addCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,6 +105,15 @@ export function DemoListDetail({ listId }: { listId: string }) {
           </div>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: allItems.length ? `${checked / allItems.length * 100}%` : "0%" }} /></div>
+        {canWrite && checked > 0 && (
+          <button
+            type="button"
+            onClick={() => { setActionError(null); setDialogAction({ type: "clear-purchased" }); }}
+            className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-border bg-white px-4 py-2 text-sm font-bold text-muted-foreground shadow-sm transition hover:border-primary/40 hover:bg-pastel-lavender hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            🧹 Limpar comprados ({checked})
+          </button>
+        )}
       </div>
 
       {actionError && !dialogAction && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
@@ -167,9 +177,9 @@ export function DemoListDetail({ listId }: { listId: string }) {
       <button onClick={() => router.push("/lists")} className="min-h-11 self-start text-sm font-semibold text-muted-foreground underline">Voltar às listas</button>
       <ConfirmDialog
         open={Boolean(dialogAction)}
-        title={dialogAction?.type === "rename-list" ? "Renomear lista" : dialogAction?.type === "delete-category" ? "Excluir categoria?" : dialogAction?.type === "remove-member" ? "Remover participante?" : "Excluir item?"}
-        description={dialogAction?.type === "rename-list" ? "Escolha um nome fácil de reconhecer para esta lista." : dialogAction?.type === "delete-category" ? `A categoria “${dialogAction.label}” e todos os itens dentro dela serão excluídos.` : dialogAction?.type === "remove-member" ? `${dialogAction.label} perderá acesso a esta lista compartilhada.` : dialogAction ? `O item “${dialogAction.label}” será removido da lista.` : ""}
-        confirmLabel={dialogAction?.type === "rename-list" ? "Salvar nome" : dialogAction?.type === "remove-member" ? "Remover pessoa" : dialogAction?.type === "delete-category" ? "Excluir categoria" : "Excluir item"}
+        title={dialogAction?.type === "rename-list" ? "Renomear lista" : dialogAction?.type === "clear-purchased" ? "Limpar itens comprados?" : dialogAction?.type === "delete-category" ? "Excluir categoria?" : dialogAction?.type === "remove-member" ? "Remover participante?" : "Excluir item?"}
+        description={dialogAction?.type === "rename-list" ? "Escolha um nome fácil de reconhecer para esta lista." : dialogAction?.type === "clear-purchased" ? `${checked} ${checked === 1 ? "item comprado será removido" : "itens comprados serão removidos"}. Os itens que ainda faltam comprar serão mantidos.` : dialogAction?.type === "delete-category" ? `A categoria “${dialogAction.label}” e todos os itens dentro dela serão excluídos.` : dialogAction?.type === "remove-member" ? `${dialogAction.label} perderá acesso a esta lista compartilhada.` : dialogAction ? `O item “${dialogAction.label}” será removido da lista.` : ""}
+        confirmLabel={dialogAction?.type === "rename-list" ? "Salvar nome" : dialogAction?.type === "clear-purchased" ? "Limpar itens comprados" : dialogAction?.type === "remove-member" ? "Remover pessoa" : dialogAction?.type === "delete-category" ? "Excluir categoria" : "Excluir item"}
         destructive={dialogAction?.type !== "rename-list"}
         pending={actionPending}
         onClose={() => { if (!actionPending) setDialogAction(null); }}
@@ -179,6 +189,7 @@ export function DemoListDetail({ listId }: { listId: string }) {
           setActionError(null);
           try {
             if (dialogAction.type === "delete-item") await deleteItem(currentList.id, dialogAction.categoryId, dialogAction.itemId);
+            else if (dialogAction.type === "clear-purchased") await Promise.all(checkedItems.map(({ categoryId, itemId }) => deleteItem(currentList.id, categoryId, itemId)));
             else if (dialogAction.type === "delete-category") await deleteCategory(currentList.id, dialogAction.categoryId);
             else if (dialogAction.type === "remove-member") await removeMember(currentList.id, dialogAction.memberId);
             else if (renameValue.trim()) await updateList(currentList.id, renameValue.trim());

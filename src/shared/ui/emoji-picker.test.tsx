@@ -10,6 +10,13 @@ describe("EmojiPicker", () => {
     expect(screen.getByRole("button", { name: "🍎" })).toBeInTheDocument();
   });
 
+  it("includes additional emojis for drinks and everyday products", () => {
+    render(<EmojiPicker value="🛒" onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Escolher emoji" }));
+    expect(screen.getByRole("button", { name: "🧋" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "🪻" })).toBeInTheDocument();
+  });
+
   it("returns the selected emoji and closes the palette", () => {
     const onChange = vi.fn();
     render(<EmojiPicker value="🛒" onChange={onChange} />);
